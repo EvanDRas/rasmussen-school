@@ -4097,98 +4097,208 @@ ex: `<p>1. Derive (2) from (1). Then show that f* &gt; 0 if and only if the bet 
 <p>4. In the lab with p = 0.55 and b = 1, compare 0.5×, 1× and 2× Kelly: median wealth and the share of paths that fell 90%. Compare with (4).</p>
 <p>5. A strategy has 6% excess return and 15% volatility. What is its Kelly leverage? If the true Sharpe ratio might be anywhere from 0.2 to 0.4, what leverage would you choose, and why?</p>`},
 
-{ id: "m12", track: "Markets", title: "Market microstructure", lead: "Prices aren't a single number. They're a queue of orders, and trading moves them against you.",
-body: `<h3>The limit order book</h3>
-<p>Buyers post <b>bids</b>, sellers post <b>asks</b>. The gap between the best bid and best ask is the <b>spread</b>. A <b>limit order</b> waits in the queue at your price; a <b>market order</b> executes immediately against the best available prices, walking through the levels if it's big.</p>
+{ id: "m12", track: "Markets", title: "Market microstructure", lead: "Between a trading decision and a filled order lies a cost that most backtests ignore and every real portfolio pays. This lesson measures that cost, derives the square-root law of market impact and its consequence for a strategy's capacity, solves the optimal execution problem, and reviews what research has found about high-frequency trading and the quality of modern markets.",
+body: `<h3>Measuring the cost of trading</h3>
+<p>The lesson on market mechanics described the limit order book and the reasons the spread exists. This lesson measures what trading actually costs. The standard benchmark is the midpoint M of the bid and ask when the order is placed. A trade at price P has <b>effective spread</b> 2|P − M|, which may be smaller than the quoted spread for small orders filled inside it and larger for big orders that walk the book.</p>
+<p>Spreads can even be inferred from prices alone. Roll (1984) observed that if trades bounce randomly between bid and ask while the underlying value follows a random walk, successive price changes are negatively correlated, and the spread is</p>
+<p class="eq">s = 2√(−Cov(Δp<sub>t</sub>, Δp<sub>t−1</sub>))<span>(1)</span></p>
+<p>The estimator is crude, but it shows that transaction costs leave a statistical signature in returns, a reminder that apparent short-term mean reversion in prices is often just bid-ask bounce.</p>
 <h3>The costs of trading</h3>
-<ul><li><b>Commissions and fees.</b> Small and known.</li>
-<li><b>Half the spread.</b> Paid on every market order.</li>
-<li><b>Market impact.</b> Your own buying pushes the price up. Empirically it follows a <b>square-root law</b>: impact ≈ Y·σ·√(Q/V), where Q is your size, V is daily volume and Y is around 1.</li>
-<li><b>Slippage and delay.</b> The price moves between your decision and your fill.</li></ul>
-<h3>Execution algorithms</h3>
-<p>Large orders get split over time: <b>VWAP</b> (follow the day's volume pattern), <b>TWAP</b> (equal slices), and implementation-shortfall algorithms that trade off impact against the risk of waiting (Almgren-Chriss).</p>
+<p>The full cost of executing an order has four parts: commissions and fees, which are small and known; half the spread, paid by any order that demands immediacy; <b>market impact</b>, the movement of price caused by the order itself; and <b>delay cost</b>, the drift in price between the decision and the fill. For institutional orders, impact dominates.</p>
+<p>Impact has a remarkably regular empirical form. Across equities, futures and options, and in data from many firms, the average price move caused by executing a metaorder of Q shares over a day is approximately</p>
+<p class="eq">I ≈ Y σ √(Q/V)<span>(2)</span></p>
+<p>where σ is daily volatility, V is daily volume and Y is a constant of order one. This <b>square-root law</b> (Almgren, Thum, Hauptmann and Li, 2005; Tóth et al., 2011) is concave: doubling the order raises the impact per share by only √2, but the total cost, I × Q, grows like Q<sup>3/2</sup>. Impact also comes in two kinds. <b>Temporary impact</b> is the price concession needed to find counterparties quickly and decays after trading stops; <b>permanent impact</b> is the information the market infers from the order, and remains.</p>
+<div class="wk"><p class="wkh">Worked example</p><p>A stock has daily volatility 2% and trades 5 million shares a day. Buying 50,000 shares, 1% of daily volume, costs about 1 × 2% × √0.01 = 0.2%, or 20 basis points, in impact. Buying 12,500 shares, a quarter as many, costs about 10 basis points. The cost per share halves when the order is quartered.</p></div>
+<h3>Capacity</h3>
+<p>Equation (2) sets a limit on how much money a strategy can manage. If a strategy earns a gross edge α per unit traded and trades Q against volume V, its profit is approximately αQ − YσQ<sup>3/2</sup>/√V. Maximising over Q gives</p>
+<p class="eq">√(Q*/V) = 2α / (3Yσ)<span>(3)</span></p>
+<p>while the edge is consumed entirely when √(Q/V) = α/(Yσ). A strategy earning 15 basis points per trade on stocks with 2% daily volatility can trade at most about 0.56% of daily volume before impact alone erases the edge, and makes the most money at less than half that. <b>Capacity</b>, not the backtested Sharpe ratio, is often what determines whether a strategy is worth running.</p>
+<h3>Optimal execution</h3>
+<p>A trader who must buy a large quantity X faces a trade-off. Trading quickly concentrates impact; trading slowly reduces impact but leaves the order exposed to adverse price moves for longer. Almgren and Chriss (2000) solved this as a mean-variance problem. With linear temporary impact η and a risk-aversion parameter λ, the optimal holdings to be traded decline along</p>
+<p class="eq">x(t) = X sinh(κ(T − t)) / sinh(κT),   κ = √(λσ²/η)<span>(4)</span></p>
+<p>A risk-neutral trader (λ → 0) trades at a constant rate, the <b>TWAP</b> schedule; a more risk-averse trader front-loads execution. Varying λ traces an efficient frontier of expected cost against cost variance, exactly analogous to Markowitz's. In practice, brokers' algorithms follow the intraday volume pattern (<b>VWAP</b>), trade a fixed share of volume, or target <b>implementation shortfall</b>, Perold's measure of the gap between paper and realised returns.</p>
+<h3>High-frequency trading and market quality</h3>
+<p>Electronic trading transformed markets after 2000. Hendershott, Jones and Menkveld (2011), using the introduction of automated quote dissemination at the NYSE as a natural experiment, found that algorithmic trading narrowed spreads and made quotes more informative, particularly for large stocks. Retail and institutional investors today pay far lower explicit costs than a generation ago.</p>
+<p>The gains are not unqualified. Budish, Cramton and Shim (2015) argued that a continuous limit order book makes a speed race inevitable: whenever public information moves the value of an asset, the fastest firms profit by trading against stale quotes before they are updated, which taxes liquidity providers and widens spreads. They proposed <b>frequent batch auctions</b>, matching orders at discrete intervals such as every tenth of a second, to replace speed competition with price competition. And Kirilenko, Kyle, Samadi and Tuzun (2017) found that during the Flash Crash of May 6, 2010, high-frequency traders did not cause the decline but did amplify it, trading in the direction of price moves as their inventories filled.</p>
 <h3>Why it matters for research</h3>
-<p>Backtests that trade at the closing price for free are fantasies. Capacity, how much money a strategy can run before impact eats the edge, is set by microstructure.</p>`,
-code: [["square-root impact estimate", `def impact_bps(order_shares, adv, daily_vol, Y=1.0):
-    return Y * daily_vol * (order_shares / adv) ** 0.5 * 1e4
+<p>A backtest that trades at the closing price without cost describes a strategy that cannot exist. Every research result should carry a cost model at least as pessimistic as (2), a statement of the volume share it assumes, and a capacity estimate from (3). Many anomalies documented in the academic literature are concentrated in small, illiquid stocks where these costs are highest, and their apparent profits are smallest exactly where they could be traded in size.</p>`,
+code: [["Impact, capacity and the Almgren–Chriss schedule", `import numpy as np
 
-impact_bps(50_000, 5_000_000, 0.02)   # ≈ 20 bps`]],
+def impact(Q, V, sigma, Y=1.0):
+    return Y * sigma * np.sqrt(Q / V)             # equation (2), as a fraction of price
+
+impact(50_000, 5_000_000, 0.02)                   # 0.002 = 20 bps
+
+alpha, sigma = 0.0015, 0.02
+(2 * alpha / (3 * sigma)) ** 2                    # (3): profit-maximising Q/V ≈ 0.25%
+(alpha / sigma) ** 2                              # edge fully consumed at Q/V ≈ 0.56%
+
+def ac_schedule(X, T, kappa, n=50):
+    t = np.linspace(0, T, n)
+    return X * np.sinh(kappa * (T - t)) / np.sinh(kappa * T)   # equation (4)`]],
 quiz: [
- ["You buy 4× as many shares. Per-share impact under the square-root law?", ["Doubles", "Quadruples", "Unchanged"], 0, "√4 = 2."],
- ["A market buy order executes at…", ["The best ask, then higher levels if it's large", "The mid price", "The best bid"], 0, "It takes liquidity from the ask side."],
- ["Why does strategy capacity have a limit?", ["Market impact grows with size until it eats the edge", "Exchanges cap profits", "Taxes"], 0, "Bigger trades, worse prices."]],
-ex: `<p>1. In the lab, find the order size where slippage first exceeds 3 bps.</p>
-<p>2. Your strategy earns 15 bps per trade gross. Daily vol is 2%. At what fraction of daily volume does impact alone eat the whole edge?</p>`},
+ ["Under the square-root law, quartering an order's size changes its impact per share by…", ["Halving it", "Quartering it", "Leaving it unchanged"], 0, "I ∝ √Q, and √(1/4) = 1/2."],
+ ["Daily volatility 2%, order 1% of daily volume, Y = 1. What is the approximate impact?", ["20 bps", "2 bps", "200 bps"], 0, "0.02 × √0.01 = 0.002."],
+ ["In the Almgren–Chriss model, a more risk-averse trader…", ["Executes faster, front-loading the order", "Executes more slowly", "Trades at a constant rate"], 0, "Faster trading reduces exposure to price risk at the cost of more impact."],
+ ["Budish, Cramton and Shim argue that continuous limit order books…", ["Create a speed race to trade against stale quotes", "Eliminate all trading costs", "Prevent high-frequency trading"], 0, "They propose frequent batch auctions instead."]],
+ex: `<p>1. In the lab, find the order size at which slippage first exceeds 3 basis points.</p>
+<p>2. Your strategy earns 15 basis points per trade gross, and daily volatility is 2%. At what fraction of daily volume does impact alone consume the edge? At what fraction is profit maximised? Derive (3).</p>
+<p>3. Derive Roll's estimator (1). Assume the efficient price follows a random walk and each trade occurs at the bid or the ask with equal probability, independently.</p>
+<p>4. Show that as κ → 0, the schedule (4) becomes linear in t. What does κ → ∞ correspond to?</p>`},
 
-{ id: "m21", track: "Markets", title: "Bonds and interest rates", lead: "Bonds are the biggest market in the world. Their quant core is just two numbers: duration and convexity.",
+{ id: "m21", track: "Markets", title: "Bonds and interest rates", lead: "The bond market is larger than the stock market, and interest rates are the price that links every other asset. This lesson prices bonds from discount factors, derives duration and convexity as the first two terms of a Taylor expansion, builds forward rates from the yield curve, decomposes curve movements into level, slope and curvature, and connects credit spreads to the option theory of the next lessons.",
 body: `<h3>Pricing</h3>
-<p>A bond's price is the present value of its cash flows: P = Σ C/(1 + y)ᵗ + 100/(1 + y)ᵀ. When yields rise, every cash flow is discounted harder, so the price falls.</p>
+<p>A bond promises fixed cash flows: coupons C at times t = 1, …, T and the face value, here 100, at maturity. Its price is the present value of those flows. Given a <b>discount factor</b> d(t) for each date, the price of one dollar paid at t,</p>
+<p class="eq">P = ∑<sub>t</sub> C · d(t) + 100 · d(T)<span>(1)</span></p>
+<p>Discount factors are usually expressed through <b>zero-coupon rates</b>, d(t) = (1 + z<sub>t</sub>)<sup>−t</sup>, and can be extracted from the prices of traded bonds by <b>bootstrapping</b>: the shortest bond determines the first discount factor, the next bond the second, and so on. A single summary of a bond's return is its <b>yield to maturity</b> y, the one rate that, used for every cash flow, reproduces its price. Because every cash flow is discounted more heavily when rates rise, bond prices and yields move in opposite directions, and long-dated flows are affected most.</p>
 <h3>Duration</h3>
-<p><b>Macaulay duration</b> is the weighted-average time until you get paid. <b>Modified duration</b> = Macaulay/(1 + y) is the price sensitivity: a 1% rise in yields cuts the price by about D_mod percent. Longer maturity and lower coupons mean higher duration.</p>
+<p>The <b>Macaulay duration</b> is the present-value-weighted average time to the bond's cash flows,</p>
+<p class="eq">D = (1/P) ∑<sub>t</sub> t · CF<sub>t</sub> (1 + y)<sup>−t</sup><span>(2)</span></p>
+<p>and differentiating the price with respect to yield gives dP/dy = −P · D/(1 + y). The <b>modified duration</b> D<sub>mod</sub> = D/(1 + y) is therefore the bond's percentage price sensitivity: a one-percentage-point rise in yield lowers the price by about D<sub>mod</sub> percent. A zero-coupon bond has duration equal to its maturity; coupons pay money back earlier and lower the duration. Traders often quote <b>DV01</b>, the dollar change in price for a one-basis-point move in yield.</p>
 <h3>Convexity</h3>
-<p>The price-yield curve bends upward, so duration alone overstates losses when yields rise and understates gains when they fall. Adding the convexity term (second-order Taylor) fixes most of the gap: ΔP/P ≈ −D·Δy + ½·C·Δy².</p>
-<h3>The yield curve</h3>
-<p>Yields by maturity form the yield curve. Its moves are mostly <b>level, slope and curvature</b>, the first three principal components (Linear algebra lesson). An inverted curve, with short rates above long rates, has historically often come before US recessions.</p>`,
-code: [["price, duration, convexity", `def bond(c, T, y):
-    t = np.arange(1, T + 1); cf = np.full(T, c); cf[-1] += 100
-    pv = cf / (1 + y)**t; P = pv.sum()
-    D = (t * pv).sum() / P
-    C = (t * (t + 1) * pv).sum() / P / (1 + y)**2
-    return P, D / (1 + y), C`]],
-quiz: [
- ["Modified duration 7. Yields rise 1%. Rough price change?", ["−7%", "+7%", "−1%"], 0, "ΔP/P ≈ −D·Δy."],
- ["A zero-coupon bond's Macaulay duration equals…", ["Its maturity", "Zero", "Half its maturity"], 0, "One cash flow at the end."],
- ["Because of convexity, when yields drop sharply the price rises…", ["More than duration predicts", "Less than duration predicts", "Exactly as duration predicts"], 0, "The curve bends up."]],
-ex: `<p>1. In the lab, compare a 30-year 0% coupon bond with a 30-year 8% coupon bond. Which has higher duration? Why?</p>
-<p>2. Set +300bp. How far off is duration-only? How much does convexity fix?</p>`},
+<p>Duration is the first-order term of a Taylor expansion of price in yield. The second-order term adds <b>convexity</b>, C = (1/P) d²P/dy²:</p>
+<p class="eq">ΔP/P ≈ −D<sub>mod</sub> Δy + ½ C (Δy)²<span>(3)</span></p>
+<p>Because the price-yield curve bends upward, the convexity term is positive whichever way yields move: duration alone overstates losses when yields rise and understates gains when they fall. Convexity is therefore valuable to a bondholder, and in equilibrium it is paid for with a slightly lower yield.</p>
+<div class="wk"><p class="wkh">Worked example: a ten-year zero</p><p>A ten-year zero-coupon bond yields 5%. Its Macaulay duration is 10, its modified duration 10/1.05 ≈ 9.52, and its convexity T(T + 1)/(1 + y)² = 110/1.1025 ≈ 99.8. If yields rise by one percentage point, duration alone predicts a fall of 9.52%; adding ½ × 99.8 × 0.0001 ≈ 0.50% gives −9.02%. The exact change is (1.05/1.06)<sup>10</sup> − 1 ≈ −9.04%. Convexity removes nearly all of the error.</p></div>
+<h3>The yield curve and forward rates</h3>
+<p>Plotting zero rates against maturity gives the <b>yield curve</b>. It implies a set of <b>forward rates</b>, the rates for borrowing between two future dates that can be locked in today. Investing for two years at z₂ must earn the same as investing for one year at z₁ and rolling over at the forward rate f₁,₂, or there is an arbitrage:</p>
+<p class="eq">(1 + z₂)² = (1 + z₁)(1 + f₁,₂)<span>(4)</span></p>
+<p>The <b>expectations hypothesis</b> holds that forward rates are unbiased forecasts of future short rates. The evidence rejects it in a consistent direction: forward rates exceed subsequently realised short rates on average, and when the curve is steep, long bonds tend to earn more than short ones. Fama and Bliss (1987) showed that the forward-spot spread predicts excess bond returns, and Cochrane and Piazzesi (2005) found that a single combination of forward rates predicts excess returns across maturities with considerable power. The difference is the <b>term premium</b>, compensation for bearing interest-rate risk, and it varies over time.</p>
+<h3>Level, slope and curvature</h3>
+<p>Yields at different maturities move together but not identically. Litterman and Scheinkman (1991) applied principal components analysis to Treasury returns and found that three factors explain most of the variation: a <b>level</b> factor moving all yields together, which accounts for the great majority of it; a <b>slope</b> factor steepening or flattening the curve; and a <b>curvature</b> factor moving intermediate maturities against the ends. Together they explain over 95% of yield-curve movements. Portfolio managers therefore hedge interest-rate risk in three dimensions rather than one, matching their exposure to each factor rather than only their total duration. The same principal components analysis appears in the linear algebra track.</p>
+<h3>The inverted curve</h3>
+<p>Short rates usually lie below long rates. When the relationship reverses, with the curve <b>inverted</b>, a US recession has frequently followed within one to two years. Estrella and Hardouvelis (1991) documented the predictive power of the slope for real activity, and it has been among the more reliable recession indicators since. The interpretation is still debated: an inversion may signal that markets expect the central bank to cut rates in response to weakness, or tight current policy may itself cause the slowdown. The signal's lead time is long and variable, and a single indicator with a handful of observations deserves the caution the lessons on testing advise.</p>
+<h3>Credit risk</h3>
+<p>Corporate bonds yield more than government bonds of the same maturity. The <b>credit spread</b> compensates for expected default losses, approximately the probability of default times the loss given default, plus a risk premium and a liquidity premium. Merton (1974) connected credit to option pricing: shareholders of a firm with debt due at T hold a call option on the firm's assets with strike equal to the debt, and bondholders hold riskless debt minus a put. The model explains why spreads widen when asset volatility rises or leverage increases, and it underlies the default-probability models used across the industry. The option theory it requires is the subject of the next two lessons.</p>`,
+code: [["Price, duration and convexity", `import numpy as np
 
-{ id: "m13", track: "Derivatives", title: "Options and payoffs", lead: "An option is a right, not an obligation. That asymmetry lets you build almost any payoff shape.",
+def bond(y, T, c, face=100):
+    t = np.arange(1, T + 1)
+    cf = np.full(T, c * face); cf[-1] += face
+    pv = cf / (1 + y) ** t
+    P = pv.sum()
+    D = (t * pv).sum() / P                         # Macaulay duration, (2)
+    C = (t * (t + 1) * pv).sum() / (P * (1 + y) ** 2)   # convexity
+    return P, D, D / (1 + y), C
+
+P, D, Dmod, C = bond(0.05, 10, 0.0)                # ten-year zero
+dy = 0.01
+-Dmod * dy + 0.5 * C * dy**2                        # (3): ≈ -0.0902
+(1.05 / 1.06) ** 10 - 1                             # exact: ≈ -0.0904`]],
+quiz: [
+ ["A bond has modified duration 7. Yields rise by 0.5 percentage points. Approximately how much does its price fall?", ["3.5%", "7%", "0.5%"], 0, "ΔP/P ≈ −D_mod Δy = −7 × 0.005."],
+ ["Why does adding convexity always raise the estimated price relative to duration alone?", ["The convexity term ½C(Δy)² is positive whichever way yields move", "Because yields only fall", "Convexity is negative for bonds"], 0, "The price-yield curve bends upward."],
+ ["One-year rates are 4% and two-year zero rates are 5%. What one-year forward rate, one year ahead, is implied?", ["About 6%", "4.5%", "5%"], 0, "From (4): (1.05)² / 1.04 − 1 ≈ 6.0%."],
+ ["In Merton's model, a firm's shareholders hold…", ["A call option on the firm's assets with strike equal to the debt", "A put option on the debt", "A forward contract on the assets"], 0, "At maturity they receive max(Assets − Debt, 0)."]],
+ex: `<p>1. Differentiate (1) with respect to y at a flat yield and derive dP/dy = −P·D/(1 + y). Then show that a zero-coupon bond's Macaulay duration equals its maturity.</p>
+<p>2. In the lab, compare a 30-year 0% coupon bond with a 30-year 8% coupon bond. Which has the higher duration, and why?</p>
+<p>3. Set a +300 basis point shock. How far off is the duration-only estimate? How much does convexity fix?</p>
+<p>4. The zero curve is 4% at one year, 4.5% at two and 4.8% at three. Compute the one-year forward rates for years two and three. Under the expectations hypothesis, what do they imply about future short rates? What does the term-premium evidence suggest instead?</p>`},
+
+{ id: "m13", track: "Derivatives", title: "Options and payoffs", lead: "An option is a right without an obligation, and that asymmetry makes options the building blocks of almost any payoff. This lesson defines calls and puts, constructs the standard strategies, derives put-call parity and the no-arbitrage bounds on option prices, and shows that a complete set of option prices reveals the market's probability distribution for the underlying.",
 body: `<h3>Calls and puts</h3>
-<p>A <b>call</b> is the right to buy at strike K: worth max(S − K, 0) at expiry. A <b>put</b> is the right to sell at K: worth max(K − S, 0). Buyers pay a premium up front; sellers collect it and take the obligation.</p>
+<p>A European <b>call</b> gives its holder the right to buy the underlying asset at the <b>strike</b> price K on the expiry date T; a <b>put</b> gives the right to sell. At expiry their values, or <b>payoffs</b>, are</p>
+<p class="eq">call: max(S<sub>T</sub> − K, 0),   put: max(K − S<sub>T</sub>, 0)<span>(1)</span></p>
+<p>The buyer pays a <b>premium</b> up front; the seller, or <b>writer</b>, collects it and accepts the obligation. American options may be exercised at any time up to expiry. The buyer's loss is limited to the premium, while the payoff can be many times larger, which gives long options built-in leverage; the writer's position is the mirror image, small certain gains against large possible losses, the negatively skewed profile met in the risk lessons.</p>
 <h3>Building blocks</h3>
-<ul><li><b>Covered call:</b> own stock and sell a call. Income now, upside capped.</li>
-<li><b>Protective put:</b> own stock and buy a put. Insurance with a floor.</li>
-<li><b>Spreads:</b> buy one strike and sell another to cut cost and cap the payoff.</li>
-<li><b>Straddle:</b> buy a call and a put. A bet on movement, not direction.</li>
-<li><b>Iron condor:</b> sell a range. Profits if nothing happens, with defined losses if it does.</li></ul>
+<p>Because payoffs at a common expiry add, combinations of calls, puts, the underlying and cash produce a wide range of shapes.</p>
+<ul><li><b>Covered call:</b> own the stock and sell a call. Income now, upside capped at the strike.</li>
+<li><b>Protective put:</b> own the stock and buy a put. Insurance: losses below the strike are eliminated for the price of the premium.</li>
+<li><b>Vertical spreads:</b> buy one strike and sell another. The sold option cheapens the position and caps its payoff.</li>
+<li><b>Straddle:</b> buy a call and a put at the same strike. A bet on the size of a move, not its direction; a long straddle is a long position in volatility.</li>
+<li><b>Iron condor:</b> sell a put spread and a call spread. Profits if the price stays in a range, with losses capped by the long wings.</li></ul>
+<p>The construction goes further than these examples. Any sufficiently smooth payoff f(S<sub>T</sub>) can be replicated by a bond, a position in the underlying and a continuum of calls and puts across strikes, with the amount at strike K given by the payoff's second derivative f″(K). Options at all strikes therefore span every European payoff on the asset, a result Carr and Madan developed into the modern theory of trading volatility.</p>
 <h3>Put-call parity</h3>
-<p><b>C − P = S − K·e^(−rT)</b> for European options. A long call plus a short put behaves exactly like owning the stock, financed by borrowing. If parity breaks, there's a riskless arbitrage, and market makers enforce it within moments.</p>
-<h3>Moneyness</h3>
-<p>In the money (ITM) means it would pay if exercised now; at the money (ATM) means strike ≈ spot; out of the money (OTM) means pure time value. OTM options are cheap for a reason: they usually expire worthless.</p>`,
-code: [["payoff at expiry", `import numpy as np
-S = np.linspace(50, 150, 201)
-call = np.maximum(S - 100, 0) - premium_call
-straddle = np.maximum(S - 100, 0) + np.maximum(100 - S, 0) - premiums`]],
-quiz: [
- ["Long a 100 call bought for $5. Stock at $112 at expiry. Profit?", ["$7", "$12", "$17"], 0, "12 − 5."],
- ["A straddle profits when…", ["The stock moves a lot either way", "The stock stays put", "The stock rises only"], 0, "Long volatility."],
- ["Call − put (same strike and expiry) equals…", ["Stock − present value of the strike", "Zero", "The strike"], 0, "Put-call parity."]],
-ex: `<p>1. In the lab, build the iron condor. What range of prices is profitable? What's the worst case?</p>
-<p>2. Use "Add leg" to build a "collar": own stock, buy a 90 put, sell a 110 call. What did the insurance cost?</p>`},
+<p>Consider two portfolios. The first holds a call and sells a put, both with strike K and expiry T. At expiry it is worth max(S<sub>T</sub> − K, 0) − max(K − S<sub>T</sub>, 0) = S<sub>T</sub> − K in every state. The second holds the stock and borrows the present value of K, and is also worth S<sub>T</sub> − K at expiry. Portfolios with identical payoffs in every state must have identical prices today, or there is a riskless profit. For a non-dividend-paying stock with continuously compounded rate r,</p>
+<p class="eq">C − P = S − K e<sup>−rT</sup><span>(2)</span></p>
+<p>Stoll (1969) derived the relationship and tested it. Notice what (2) does not require: no model of how the stock moves, no volatility, no probabilities. It follows from the absence of arbitrage alone, which is why it holds tightly in liquid markets.</p>
+<div class="wk"><p class="wkh">Worked example: enforcing parity</p><p>A stock trades at 100, the one-year rate is 5% and K = 100, so S − Ke<sup>−rT</sup> = 100 − 95.12 = 4.88. The call trades at 10.45. Parity then requires the put to trade at 5.57. If it is offered at 4.00, a trader buys the put, sells the call, buys the stock and borrows 95.12. The cash received today is 10.45 − 4.00 − 100 + 95.12 = 1.57, and at expiry the position is worth exactly the 100 needed to repay the loan in every state. The 1.57 is riskless profit, and the trades that capture it push the put's price up until the gap closes.</p></div>
+<h3>No-arbitrage bounds</h3>
+<p>The same reasoning bounds option prices without any model. A European call on a non-dividend-paying stock satisfies</p>
+<p class="eq">max(S − K e<sup>−rT</sup>, 0) ≤ C ≤ S<span>(3)</span></p>
+<p>Call prices must also fall as the strike rises and must be convex in the strike: a portfolio long one call at K − h and one at K + h, short two at K, has a non-negative payoff, so its price cannot be negative. A consequence of the lower bound in (3) is Merton's (1973) result that an American call on a stock paying no dividends should never be exercised early. Its value alive is at least S − Ke<sup>−rT</sup>, more than the S − K obtained by exercising, so selling the option always beats exercising it.</p>
+<h3>Prices reveal probabilities</h3>
+<p>Convexity in the strike has a deeper meaning. Breeden and Litzenberger (1978) showed that the second derivative of the call price with respect to strike, scaled by the interest factor, is the <b>risk-neutral density</b> of the underlying at expiry:</p>
+<p class="eq">q(K) = e<sup>rT</sup> ∂²C/∂K²<span>(4)</span></p>
+<p>Option prices across strikes therefore encode a complete probability distribution, priced by the market. These probabilities are not forecasts in the ordinary sense: they are weighted by investors' aversion to the outcomes, so states such as crashes, in which money is most valuable, receive more weight than their real-world frequency. Since 1987 the risk-neutral distribution of equity indices has shown a much fatter left tail than a lognormal, the volatility skew described in the next lesson.</p>
+<h3>Moneyness and time value</h3>
+<p>An option is <b>in the money</b> if exercising it now would pay, <b>at the money</b> if the strike is near the current price, and <b>out of the money</b> otherwise. Its price splits into <b>intrinsic value</b>, the payoff from immediate exercise, and <b>time value</b>, the remainder, which reflects the chance of becoming more valuable before expiry and decays to zero as expiry approaches. Out-of-the-money options consist entirely of time value. They are cheap because they usually expire worthless; buyers of very short-dated, far out-of-the-money options are, on average, paying the insurance premium that the risk lessons showed option sellers earn.</p>`,
+code: [["Payoffs and a parity check", `import numpy as np
 
-{ id: "m14", track: "Derivatives", title: "Black-Scholes and the Greeks", lead: "Black-Scholes prices an option by building a hedge that removes risk. Its sensitivities, the Greeks, are how option desks manage books.",
-body: `<h3>The idea (Black, Scholes and Merton, 1973)</h3>
-<p>Hold the option and short delta shares of the stock. For tiny moves, the risk cancels, so the hedged position must earn the risk-free rate, or there's an arbitrage. That condition pins down a unique price. Expected stock return doesn't appear at all.</p>
-<h3>The formula</h3>
-<p>C = S·N(d₁) − K·e^(−rT)·N(d₂), where d₁ = [ln(S/K) + (r + σ²/2)T] / (σ√T) and d₂ = d₁ − σ√T. N is the normal CDF. The only input you can't observe is σ, volatility.</p>
-<h3>The Greeks (partial derivatives)</h3>
-<ul><li><b>Delta</b> ∂V/∂S: the hedge ratio.</li>
-<li><b>Gamma</b> ∂²V/∂S²: how fast delta changes. Highest near the money, close to expiry.</li>
-<li><b>Vega</b> ∂V/∂σ: exposure to volatility.</li>
-<li><b>Theta</b> ∂V/∂t: daily time decay. Long options pay theta to own gamma.</li></ul>
-<h3>Implied volatility and the smile</h3>
-<p>Flip the formula: given a market price, solve for σ. That's implied vol, the market's price of volatility. If Black-Scholes were exactly right, all strikes would share one implied vol. In reality, equity index puts carry higher implied vol (the <b>skew</b>), because crashes are fatter-tailed than the model assumes (Distributions lesson).</p>`,
-code: [["Black-Scholes in Python", `from scipy.stats import norm
-def bs_call(S, K, T, sigma, r):
-    d1 = (np.log(S/K) + (r + sigma**2/2)*T) / (sigma*np.sqrt(T))
-    d2 = d1 - sigma*np.sqrt(T)
-    return S*norm.cdf(d1) - K*np.exp(-r*T)*norm.cdf(d2)`]],
+S_T = np.linspace(50, 150, 201)
+call = lambda K: np.maximum(S_T - K, 0)
+put  = lambda K: np.maximum(K - S_T, 0)
+
+straddle = call(100) + put(100)
+condor = -put(90) + put(80) - call(110) + call(120)    # short put spread + short call spread
+
+S, K, r, T = 100, 100, 0.05, 1.0
+C, P = 10.45, 4.00
+gap = (C - P) - (S - K * np.exp(-r * T))                # (2): 1.57 > 0 → buy put, sell call`]],
 quiz: [
- ["Which input isn't directly observable?", ["Volatility", "Strike", "Time to expiry"], 0, "Hence implied volatility."],
- ["An ATM option's gamma is largest when…", ["Expiry is close", "Expiry is far away", "It's deep out of the money"], 0, "Delta flips fast near the strike at the end."],
- ["Why doesn't the stock's expected return appear in Black-Scholes?", ["The hedge removes directional risk, so the price can't depend on it", "It's assumed zero", "It's in σ"], 0, "Risk-neutral pricing."]],
-ex: `<p>1. In the lab, set S = K = 100 and watch gamma and theta as days to expiry go from 365 to 1. Describe the trade-off.</p>
-<p>2. Price a call, then type that price into the IV solver. Do you recover your volatility? Then type a higher price and explain what the new IV means.</p>`},
+ ["A stock is at 100, the strike is 100 and the one-year rate is 5%. By put-call parity, C − P equals about…", ["4.88", "0", "5.00"], 0, "S − Ke^(−rT) = 100 − 95.12."],
+ ["Which assumption does put-call parity require?", ["Only the absence of arbitrage", "That returns are normally distributed", "A known volatility"], 0, "Two portfolios with identical payoffs in every state must cost the same."],
+ ["Why should an American call on a non-dividend-paying stock never be exercised early?", ["Its value alive is at least S − Ke^(−rT), which exceeds the S − K from exercising", "Early exercise is not allowed", "Calls always expire worthless"], 0, "Selling the option dominates exercising it (Merton, 1973)."],
+ ["What does the second derivative of call prices with respect to strike reveal?", ["The risk-neutral probability density of the underlying at expiry", "The option's delta", "The real-world expected return"], 0, "Breeden and Litzenberger (1978)."]],
+ex: `<p>1. In the lab, build the iron condor. What range of prices is profitable? What is the worst case, and at what prices does it occur?</p>
+<p>2. Use "Add leg" to build a collar: own the stock, buy a 90 put, sell a 110 call. What did the insurance cost? Express the payoff as a combination of a bond and options alone.</p>
+<p>3. Prove the lower bound in (3) by comparing a call plus cash of Ke<sup>−rT</sup> with one share of stock at expiry.</p>
+<p>4. Show that a butterfly (long one call at K − h, short two at K, long one at K + h) has a non-negative payoff, and that its price divided by h² approaches ∂²C/∂K² as h → 0. Use this to explain (4).</p>`},
+
+{ id: "m14", track: "Derivatives", title: "Black-Scholes and the Greeks", lead: "Black, Scholes and Merton showed that an option can be priced by constructing a hedge that removes its risk, so that its value depends on volatility but not on the stock's expected return. This lesson derives the Black-Scholes equation from that hedge, interprets the formula through risk-neutral pricing, develops the Greeks and the gamma-theta trade-off that governs every options book, and examines where the model fails and how markets correct for it.",
+body: `<h3>The idea (Black, Scholes and Merton, 1973)</h3>
+<p>Assume the stock follows geometric Brownian motion, dS = μS dt + σS dW, that trading is continuous and costless, and that money can be borrowed and lent at a constant rate r. Let V(S, t) be the option's value. <b>Itô's lemma</b>, the chain rule of stochastic calculus, gives</p>
+<p class="eq">dV = (∂V/∂t + μS ∂V/∂S + ½σ²S² ∂²V/∂S²) dt + σS ∂V/∂S dW<span>(1)</span></p>
+<p>The extra second-derivative term, absent from ordinary calculus, arises because (dW)² behaves like dt. Now form a portfolio Π = V − ΔS, holding the option and selling Δ = ∂V/∂S shares. The dW terms cancel, so the portfolio is instantaneously riskless, and to avoid arbitrage it must earn the risk-free rate: dΠ = rΠ dt. Substituting gives the <b>Black-Scholes equation</b>:</p>
+<p class="eq">∂V/∂t + ½σ²S² ∂²V/∂S² + rS ∂V/∂S − rV = 0<span>(2)</span></p>
+<p>The drift μ has disappeared. Two investors who disagree completely about the stock's expected return must agree on the option's price, because the option can be manufactured from the stock and cash. This was the conceptual breakthrough recognised by the 1997 Nobel Prize to Merton and Scholes, Black having died in 1995.</p>
+<h3>The formula</h3>
+<p>Solving (2) with the call's payoff at expiry gives</p>
+<p class="eq">C = S N(d₁) − K e<sup>−rT</sup> N(d₂),   d₁ = [ln(S/K) + (r + σ²/2)T] / (σ√T),   d₂ = d₁ − σ√T<span>(3)</span></p>
+<p>where N is the standard normal distribution function. The formula has a probabilistic reading that generalises far beyond this model. The price equals the expected payoff, discounted at r, computed as if the stock grew at r rather than μ: the <b>risk-neutral</b> expectation. N(d₂) is the risk-neutral probability that the call finishes in the money, and N(d₁) is the hedge ratio. Harrison and Kreps (1979) and Harrison and Pliska (1981) showed that the absence of arbitrage is equivalent to the existence of such a pricing measure, which became the foundation of modern derivatives pricing and of the Monte Carlo methods in the next lesson.</p>
+<div class="wk"><p class="wkh">Worked example: an at-the-money call</p><p>With S = K = 100, σ = 20%, r = 5% and T = 1 year: d₁ = (0 + 0.07)/0.2 = 0.35 and d₂ = 0.15, so N(d₁) ≈ 0.637 and N(d₂) ≈ 0.560. The call is worth 100 × 0.637 − 95.12 × 0.560 ≈ 10.45, and by put-call parity the put is worth 10.45 − 4.88 = 5.57. The call's delta is 0.637: a dealer who sells it hedges by buying about 64 shares per 100 options.</p></div>
+<h3>The Greeks (partial derivatives)</h3>
+<p>The sensitivities of the option's price, named mostly after Greek letters, are how options books are managed. For a call in the Black-Scholes model, with φ the standard normal density:</p>
+<ul><li><b>Delta</b>, Δ = ∂V/∂S = N(d₁): the hedge ratio, between 0 and 1 for a call.</li>
+<li><b>Gamma</b>, Γ = ∂²V/∂S² = φ(d₁)/(Sσ√T): how fast delta changes. It is largest for at-the-money options close to expiry.</li>
+<li><b>Vega</b>, ∂V/∂σ = Sφ(d₁)√T: sensitivity to volatility, largest for long-dated at-the-money options.</li>
+<li><b>Theta</b>, Θ = ∂V/∂t: the change in value as time passes, usually negative for long options.</li></ul>
+<p>Equation (2) links them. For a delta-hedged position, the terms in Δ cancel and what remains is Θ + ½σ²S²Γ ≈ rV, so to a first approximation</p>
+<p class="eq">Θ ≈ −½ σ²S² Γ<span>(4)</span></p>
+<p>This is the <b>gamma-theta trade-off</b>. A hedged long option position gains from large moves, through gamma, and pays for that convexity through steady time decay. More precisely, the profit of a delta-hedged option over a short interval is about ½ΓS²(σ<sub>realised</sub>² − σ<sub>implied</sub>²)dt: the holder profits if the stock turns out more volatile than the volatility used to price the option. Options traders are therefore, above all, traders of volatility.</p>
+<h3>Implied volatility and the smile</h3>
+<p>Every input to (3) is observable except σ. Inverting the formula numerically to find the σ that reproduces a market price gives the <b>implied volatility</b>, the market's price of future volatility. If the model were correct, every option on the same underlying and expiry would have the same implied volatility. Before October 1987, index options roughly did. Since then, out-of-the-money puts have traded at persistently higher implied volatility than at-the-money options and calls, a pattern called the <b>skew</b> or, where both wings rise, the <b>smile</b>. Rubinstein (1994) documented the change and its persistence.</p>
+<p>The skew is the market's correction for the model's assumptions. Real returns have fat tails and negative skewness, volatility rises when prices fall, and investors pay heavily for crash protection. Practitioners extend the model in three main ways: <b>local volatility</b> (Dupire, 1994), in which volatility is a deterministic function of price and time fitted exactly to the observed surface; <b>stochastic volatility</b> (Heston, 1993), in which volatility follows its own mean-reverting random process correlated with the price; and <b>jump</b> models that add sudden discontinuous moves.</p>
+<h3>Where the model fails</h3>
+<p>The hedging argument assumes continuous, costless trading. In practice, hedges are adjusted at discrete intervals, and the hedging error then falls only like the square root of the number of rebalances, so a perfectly riskless hedge is unattainable. Every rebalance pays transaction costs, which Leland (1985) showed can be incorporated by adjusting the volatility used for pricing. Jumps cannot be hedged with the underlying at all, since no delta position offsets an instantaneous gap. The October 1987 crash demonstrated these limits on a large scale: <b>portfolio insurance</b>, a strategy that synthetically replicated a put by selling stock futures as prices fell, required continuous trading in a market that gapped, and its selling contributed to the decline it was meant to insure against.</p>`,
+code: [["Black-Scholes price, Greeks and implied volatility", `import numpy as np
+from scipy.stats import norm
+from scipy.optimize import brentq
+
+def bs_call(S, K, r, T, sig):
+    d1 = (np.log(S / K) + (r + sig**2 / 2) * T) / (sig * np.sqrt(T))
+    d2 = d1 - sig * np.sqrt(T)
+    price = S * norm.cdf(d1) - K * np.exp(-r * T) * norm.cdf(d2)   # (3)
+    delta = norm.cdf(d1)
+    gamma = norm.pdf(d1) / (S * sig * np.sqrt(T))
+    vega  = S * norm.pdf(d1) * np.sqrt(T)
+    theta = -S * norm.pdf(d1) * sig / (2 * np.sqrt(T)) - r * K * np.exp(-r * T) * norm.cdf(d2)
+    return price, delta, gamma, vega, theta
+
+bs_call(100, 100, 0.05, 1, 0.20)        # ≈ (10.45, 0.637, 0.0188, 37.5, -6.41)
+
+implied = lambda px: brentq(lambda s: bs_call(100, 100, 0.05, 1, s)[0] - px, 1e-4, 3)
+implied(12.0)                           # ≈ 0.24: a higher price means higher implied vol`]],
+quiz: [
+ ["Why does the stock's expected return μ not appear in the Black-Scholes formula?", ["The option can be replicated by a hedge, so its price cannot depend on beliefs about μ", "μ is always equal to r", "μ is assumed to be zero"], 0, "The delta hedge removes the dW term, and no arbitrage fixes the return at r."],
+ ["For S = K = 100, σ = 20%, r = 5% and T = 1, the call is worth about 10.45. What is the put worth?", ["About 5.57", "About 10.45", "About 4.88"], 0, "By put-call parity, P = C − (S − Ke^(−rT))."],
+ ["A delta-hedged long option position makes money when…", ["Realised volatility exceeds the implied volatility paid", "The stock rises", "Time passes quietly"], 0, "Profit ≈ ½ΓS²(σ_realised² − σ_implied²)dt."],
+ ["Index puts have carried higher implied volatility than calls since 1987 because…", ["Real returns have fatter left tails than the lognormal model, and crash protection is in demand", "Puts are easier to hedge", "Calls pay dividends"], 0, "The skew is the market's correction for the model's normality assumption."]],
+ex: `<p>1. Apply Itô's lemma to V(S, t), form the hedged portfolio Π = V − ΔS, and derive (2). Identify the exact step at which μ cancels.</p>
+<p>2. In the lab, set S = K = 100 and watch gamma and theta as days to expiry go from 365 to 1. Describe the trade-off and verify (4) numerically at one point.</p>
+<p>3. Price a call, then enter that price into the implied-volatility solver. Do you recover your volatility? Then enter a higher price and explain what the new implied volatility means.</p>
+<p>4. Verify that the call formula (3) satisfies the boundary condition C → max(S − K, 0) as T → 0, by examining d₁ and d₂ in the cases S &gt; K and S &lt; K.</p>
+<p>5. A trader buys a one-month at-the-money option at 20% implied volatility and delta-hedges daily. Realised volatility over the month turns out to be 25%. Using the formula for hedged profit, explain whether the trader made money, and why discrete hedging makes the outcome uncertain even if the volatility forecast was right.</p>`},
 
 { id: "m15", track: "Derivatives", title: "Stochastic processes and Monte Carlo", lead: "When there's no formula, simulate thousands of futures and average them. That's how most of finance is actually priced.",
 body: `<h3>Geometric Brownian motion</h3>
@@ -4212,69 +4322,145 @@ quiz: [
 ex: `<p>1. In the lab, change μ from −20% to +30%. Does the option price move? Explain why, using the hedging argument.</p>
 <p>2. Find the number of simulations needed to get within $0.01 of Black-Scholes reliably.</p>`},
 
-{ id: "m20", track: "Strategies", title: "Trend vs mean reversion", lead: "Nearly every strategy bets on one of two things: moves continue, or moves reverse.",
+{ id: "m20", track: "Strategies", title: "Trend vs mean reversion", lead: "Most systematic trading strategies bet either that recent price moves will continue or that they will reverse. This lesson connects both bets to the autocorrelation of returns, reviews the evidence on which prevails at which horizon, examines the explanations offered for each, and studies momentum's characteristic failure, the momentum crash.",
 body: `<h3>The two families</h3>
-<p><b>Momentum / trend:</b> buy what has been rising. <i>Time-series momentum</i> trades each asset's own trend (Moskowitz, Ooi and Pedersen, 2012, found it across dozens of futures markets). <i>Cross-sectional momentum</i> buys recent winners and sells losers (Jegadeesh and Titman, 1993).</p>
-<p><b>Mean reversion:</b> buy what has fallen too far, sell what has risen too far. It shows up at short horizons (days, a week or two in individual stocks) and in spreads between related assets.</p>
+<p>A <b>trend</b> or <b>momentum</b> strategy buys what has been rising and sells what has been falling. A <b>mean-reversion</b> strategy does the opposite, betting that moves overshoot and correct. Each comes in two forms. <b>Time-series</b> strategies trade each asset against its own past, going long when its own trailing return is positive. <b>Cross-sectional</b> strategies compare assets with one another, buying the relative winners and selling the relative losers regardless of the market's direction.</p>
+<h3>The link to autocorrelation</h3>
+<p>Both families are bets on the sign of the autocorrelation of returns. Suppose returns have first-order autocorrelation ρ and variance σ², and a strategy holds a position proportional to the previous period's return. Its expected profit per period is</p>
+<p class="eq">E[r<sub>t−1</sub> r<sub>t</sub>] = ρσ²<span>(1)</span></p>
+<p>positive for trend-following if ρ &gt; 0 and for mean reversion if ρ &lt; 0. The strategy's per-period Sharpe ratio is approximately ρ, so its annualised Sharpe ratio for daily trading is about ρ√252. An autocorrelation of only 0.05, invisible to the eye and barely detectable statistically, would support an annual Sharpe ratio near 0.8 before costs. That is why systematic traders search for small autocorrelations, and why costs, which such a strategy pays every day, so often decide the outcome.</p>
+<p>Over longer horizons, the <b>variance ratio</b> of Lo and MacKinlay (1988) summarises the dependence across many lags:</p>
+<p class="eq">VR(q) = Var(r<sub>t</sub> + … + r<sub>t−q+1</sub>) / (q Var(r<sub>t</sub>)) ≈ 1 + 2 ∑<sub>k=1</sub><sup>q−1</sup> (1 − k/q) ρ<sub>k</sub><span>(2)</span></p>
+<p>For a random walk VR = 1. Values above 1 indicate trending at horizon q, below 1 mean reversion. Lo and MacKinlay rejected the random walk for weekly US stock returns, finding positive autocorrelation in portfolio returns.</p>
 <h3>Horizon is everything</h3>
-<p>Markets can reverse over days, trend over months, and reverse again over years. The same price series can support both strategies at different lookbacks.</p>
+<p>The empirical evidence shows that the sign of the dependence changes with the horizon, in a consistent pattern across many markets.</p>
+<ul><li><b>Days to a month: reversal.</b> Individual stocks that did well last week or last month tend to do slightly worse next month (Jegadeesh, 1990; Lehmann, 1990). Part of this reflects bid-ask bounce and the compensation earned by liquidity providers, so it is largely unavailable after costs.</li>
+<li><b>Three to twelve months: momentum.</b> Jegadeesh and Titman (1993) found that US stocks in the top decile of past 3-to-12-month returns outperformed the bottom decile by about 1% a month over the following months. Moskowitz, Ooi and Pedersen (2012) documented time-series momentum in 58 futures and forward markets across equities, bonds, currencies and commodities, and Hurst, Ooi and Pedersen (2017) extended the evidence back over a century.</li>
+<li><b>Three to five years: reversal again.</b> De Bondt and Thaler (1985) found that portfolios of the biggest losers over three to five years subsequently outperformed the biggest winners, which they interpreted as investors overreacting to long runs of news.</li></ul>
+<p>The same price series can therefore support both strategies at different lookbacks, and a strategy described simply as "trend-following" or "mean-reverting" is underspecified until its horizon is stated.</p>
+<h3>Why might trends exist?</h3>
+<p>Explanations divide along familiar lines. <b>Behavioural</b> accounts attribute momentum to underreaction: news diffuses slowly through a population of investors, so prices adjust gradually (Hong and Stein, 1999), and investors anchor on old prices. Long-horizon reversal then reflects the eventual overreaction as trends attract followers. <b>Institutional</b> accounts emphasise slow-moving capital and the gradual adjustment of large portfolios, central bank policy cycles and the hedging flows of other market participants. <b>Risk-based</b> accounts argue that momentum portfolios load on risks that are hard to measure, most clearly the crash risk described next. Most researchers believe several mechanisms operate at once.</p>
+<h3>Momentum crashes</h3>
+<p>Momentum's characteristic failure is sudden and severe. After a market decline, the past losers are the stocks most sensitive to the market, so a cross-sectional momentum portfolio is short high-beta stocks at precisely the moment a rebound would lift them most. Daniel and Moskowitz (2016) showed that momentum crashes occur in these "panic states", following market falls and during high volatility, when the market rebounds sharply. In the spring of 2009 the US equity momentum portfolio lost about three-quarters of its value in three months, more than in any comparable period since the 1930s. Because the crashes are partly predictable from market conditions, scaling momentum exposure by forecast volatility, as in the volatility lesson, substantially improves its risk-adjusted returns.</p>
+<p>Time-series momentum behaves differently. Because it can go short whole markets, it has tended to profit in prolonged crises such as 2008, giving trend-following futures funds a reputation as "crisis alpha", while suffering in choppy, trendless markets in which signals repeatedly reverse.</p>
 <h3>The other families</h3>
-<ul><li><b>Value:</b> cheap beats expensive, slowly and painfully.</li>
-<li><b>Carry:</b> hold the higher-yielding asset and earn the yield gap.</li>
-<li><b>Market making:</b> earn the spread (Market making lesson).</li>
-<li><b>Event-driven:</b> earnings, index changes, mergers.</li>
-<li><b>Volatility selling:</b> collect the variance risk premium, and pray.</li></ul>
-<p>All of them decay as they get crowded. That's why research is a continuous process.</p>`,
-code: [["time-series momentum signal", `signal = np.sign(returns.rolling(252).sum().shift(1))   # long if last year up
-strat = signal * returns
-sharpe = strat.mean() / strat.std() * np.sqrt(252)`]],
-quiz: [
- ["Daily returns with positive autocorrelation favour…", ["Trend following", "Mean reversion", "Neither"], 0, "Moves persist."],
- ["Time-series momentum compares an asset's return with…", ["Its own past", "Other assets", "The risk-free rate only"], 0, "Cross-sectional compares across assets."],
- ["Why do strategies decay?", ["Capital crowds in and arbitrages the edge away", "Markets close", "Computers get faster"], 0, "Alpha attracts competition."]],
-ex: `<p>1. In the lab at ρ = 0, re-roll five times. What range of "Sharpe ratios" does pure noise produce? That's your null.</p>
-<p>2. At ρ = 0.05, does lookback 5 or 60 work better? Why might real markets differ?</p>`},
+<ul><li><b>Value:</b> cheap assets outperform expensive ones over long horizons, a form of long-horizon mean reversion in valuations; it can underperform for many years.</li>
+<li><b>Carry:</b> hold the higher-yielding asset and fund it with the lower-yielding one. Koijen, Moskowitz, Pedersen and Vrugt (2018) defined carry consistently across asset classes and found it predicts returns in all of them, with crash risk of its own.</li>
+<li><b>Market making and volatility selling:</b> earn the spread or the variance risk premium, both negatively skewed, as the risk lessons explain.</li></ul>
+<p>Every one of these strategies weakens as capital crowds into it, which is why systematic research is a continuing process rather than a one-time discovery.</p>`,
+code: [["Autocorrelation, variance ratio and a simple time-series momentum signal", `import numpy as np, pandas as pd
 
-{ id: "m16", track: "Strategies", title: "Pairs trading and stat arb", lead: "Find two things that should move together, bet on the gap closing, and hope the relationship holds.",
+rho1 = r.autocorr(lag=1)
+rho1 * np.sqrt(252)                          # rough annual Sharpe of a one-day rule, before costs
+
+def variance_ratio(r, q):                    # equation (2)
+    rq = r.rolling(q).sum().dropna()
+    return rq.var() / (q * r.var())
+
+variance_ratio(r, 20)                        # > 1 trending, < 1 mean-reverting at 20 days
+
+# time-series momentum: sign of the trailing 12-month return, scaled to 10% vol
+sig = np.sign(px.pct_change(252))
+pos = sig * 0.10 / (r.rolling(60).std() * np.sqrt(252))
+strat = (pos.shift(1) * r).dropna()`]],
+quiz: [
+ ["A strategy holds a position proportional to yesterday's return. Its expected daily profit is proportional to…", ["The first-order autocorrelation of returns", "The mean return", "The kurtosis of returns"], 0, "E[r_{t−1} r_t] = ρσ²."],
+ ["A variance ratio VR(20) of 1.3 indicates…", ["Trending at the 20-day horizon", "Mean reversion at the 20-day horizon", "A pure random walk"], 0, "Positive autocorrelations push the ratio above 1."],
+ ["Which pattern does the evidence show for individual stocks?", ["Reversal over a month, momentum over 3–12 months, reversal over 3–5 years", "Momentum at every horizon", "Mean reversion at every horizon"], 0, "The sign of the dependence changes with the horizon."],
+ ["Why do momentum crashes tend to follow market declines?", ["The portfolio is then short high-beta past losers, which rebound most when the market recovers", "Momentum stocks become illiquid", "Volatility falls after declines"], 0, "Daniel and Moskowitz (2016): panic states and sharp rebounds."]],
+ex: `<p>1. In the lab at ρ = 0, re-roll five times. What range of Sharpe ratios does pure noise produce? That range is your null distribution.</p>
+<p>2. At ρ = 0.05, does a lookback of 5 or of 60 work better? Using (1) and (2), explain why, and why real markets might differ.</p>
+<p>3. Derive the approximation in (2) by expanding the variance of a sum of q correlated returns.</p>
+<p>4. A daily strategy has ρ = 0.03 and trades its full position every day at a cost of 5 basis points. With 1% daily volatility, compute its gross annual return per unit of risk from (1) and its annual cost. Is it viable?</p>`},
+
+{ id: "m16", track: "Strategies", title: "Pairs trading and stat arb", lead: "Statistical arbitrage bets that the relative prices of related securities will return to their usual relationship. This lesson develops the econometrics that makes the idea precise (cointegration and the Ornstein–Uhlenbeck process), derives the trading rule and the half-life of a trade, generalises from pairs to factor residuals, and studies the conditions under which the relationship, and the strategy, breaks.",
 body: `<h3>The idea</h3>
-<p>Coke and Pepsi, two oil majors, a stock and its ETF: when the spread between them stretches unusually wide, short the rich one and buy the cheap one. If the spread mean-reverts, you profit whichever way the market goes. Gatev, Goetzmann and Rouwenhorst (2006) documented profits from simple pairs rules in historical US data, profits that later shrank.</p>
+<p>Two oil majors, two beverage companies, a stock and the ETF that holds it: the prices of closely related securities are driven by common forces and tend to move together. When the gap between them stretches unusually wide, a pairs trader sells the rich one and buys the cheap one, profiting if the gap closes whichever way the market moves. Gatev, Goetzmann and Rouwenhorst (2006) tested a simple version, pairing stocks whose normalised price histories were closest, on US data from 1962 to 2002 and found annualised excess returns of up to about 11%, which declined over time. Do and Faff (2010) confirmed the decline in later data.</p>
 <h3>Cointegration</h3>
-<p>Two prices can each wander like random walks while a combination of them (A − β·B) is stationary. That's <b>cointegration</b> (Engle and Granger, 1987). Correlated returns aren't enough; you need the <i>levels</i> to stay tethered. Test by regressing A on B to get β, then running Dickey-Fuller on the residual spread.</p>
+<p>Correlation of returns is not enough for a pairs trade. Two stocks can have highly correlated daily returns while their prices drift apart indefinitely; what is needed is that the <i>levels</i> stay tethered.</p>
+<div class="def"><b>Definition.</b> Two price series A<sub>t</sub> and B<sub>t</sub>, each non-stationary (integrated of order one, like a random walk), are <b>cointegrated</b> if some linear combination
+<p class="eq">S<sub>t</sub> = A<sub>t</sub> − βB<sub>t</sub><span>(1)</span></p>
+is stationary. The spread S then fluctuates around a fixed mean rather than wandering away.</div>
+<p>Engle and Granger (1987), whose work on cointegration was recognised with the 2003 Nobel Prize, proposed a two-step test: estimate β by regressing A on B, then test the residual spread for stationarity with an augmented Dickey–Fuller test. Because β was estimated from the same data, the usual Dickey–Fuller critical values are too lenient, and the test must use adjusted ones. With more than two series, Johansen's method tests for several cointegrating relationships at once. A pair should also make economic sense: thousands of candidate pairs tested mechanically will produce many that pass by chance, and those relationships will not hold.</p>
+<h3>The spread as a mean-reverting process</h3>
+<p>A stationary spread is commonly modelled as an <b>Ornstein–Uhlenbeck</b> process,</p>
+<p class="eq">dS<sub>t</sub> = θ(μ − S<sub>t</sub>) dt + σ dW<sub>t</sub><span>(2)</span></p>
+<p>which pulls S toward its mean μ at speed θ, with noise of size σ. Sampled at intervals Δt, it is an AR(1) process with coefficient b = e<sup>−θΔt</sup>, so θ can be estimated by regressing ΔS<sub>t</sub> on S<sub>t−1</sub>. Two quantities follow directly:</p>
+<p class="eq">half-life = ln 2 / θ,   stationary sd = σ / √(2θ)<span>(3)</span></p>
+<p>The half-life is the expected time for a deviation to close by half, and so the typical length of a trade. A spread with a half-life of five days supports frequent trading; one with a half-life of a year ties up capital and leaves time for the relationship to change.</p>
+<div class="wk"><p class="wkh">Worked example</p><p>A daily regression of ΔS<sub>t</sub> on S<sub>t−1</sub> gives a slope of −0.07, so b = 0.93 and θ = −ln 0.93 ≈ 0.073 per day. The half-life is ln 2/0.073 ≈ 9.5 trading days, about two weeks. A trade entered at two standard deviations would on average be halfway to the mean after two weeks and three-quarters of the way after four.</p></div>
 <h3>The trading rule</h3>
-<p>Compute the spread's z-score from a formation period. Enter at ±2σ, exit at 0, and set a stop for when the relationship looks broken. Half-life (from the AR(1) fit) tells you how long trades typically last.</p>
+<p>The standard rule standardises the spread into a z-score, z<sub>t</sub> = (S<sub>t</sub> − μ)/sd, using parameters from a formation period that precedes trading. It enters when |z| exceeds a threshold, commonly 2, selling the spread when it is high and buying it when it is low; it exits when z returns to zero; and it closes the position at a stop, such as |z| = 4 or a maximum holding time of several half-lives, on the presumption that the relationship has broken.</p>
+<p>The threshold involves a trade-off. A higher entry threshold earns more per trade but trades less often; a lower one trades often but earns less, and each round trip pays costs. Because the optimum depends on parameters estimated with error, the best threshold found in a backtest is selected partly by luck, and modest round values are more trustworthy than precisely optimised ones.</p>
+<h3>From pairs to factor residuals</h3>
+<p>Professional statistical arbitrage generalises the pair to a portfolio. Avellaneda and Lee (2010) regressed each stock's returns on sector ETFs or on the leading principal components of the return covariance matrix, and treated the cumulative residual of each stock as an Ornstein–Uhlenbeck process. Trading the residuals, with signals defined by the same kind of z-score, produced a market-neutral, factor-neutral portfolio of hundreds of small bets. This is the form of statistical arbitrage run by quantitative equity funds, and it connects this lesson to factor models and to principal components analysis.</p>
 <h3>How it fails</h3>
-<ul><li><b>The spring snaps:</b> a merger, a scandal or a new business model breaks the relationship (lab: "breaks halfway").</li>
-<li><b>Crowding:</b> in August 2007's "quant quake," many funds holding similar stat-arb books unwound at once and the spreads blew out.</li>
-<li><b>Costs:</b> many small wins are easily eaten by costs.</li></ul>`,
-code: [["Engle-Granger cointegration test", `from statsmodels.tsa.stattools import coint
-t_stat, p_value, _ = coint(price_a, price_b)
-beta = np.polyfit(price_b, price_a, 1)[0]
-spread = price_a - beta * price_b; z = (spread - spread.mean()) / spread.std()`]],
-quiz: [
- ["Cointegration means…", ["A combination of the two prices is stationary", "Their returns are correlated", "They have the same price"], 0, "Levels stay tethered."],
- ["Biggest risk in pairs trading?", ["The relationship breaks permanently", "Too many winning trades", "Low volatility"], 0, "Then the spread never comes back."],
- ["The August 2007 quant quake was caused mainly by…", ["Crowded funds unwinding similar positions at once", "A data outage", "New regulations"], 0, "Correlated exits."]],
-ex: `<p>1. In the lab, turn on the break. How much of the earlier profit is given back? Design a stop rule and describe it.</p>
-<p>2. Vary the entry z from 1 to 3 with costs at 0.2. What's the best? Is that result trustworthy? (Think Overfitting lesson.)</p>`},
+<ul><li><b>The relationship breaks.</b> A merger, a scandal, a change of business model or a regulatory shock can make a spread non-stationary overnight. The trade that looked most attractive, the widest spread, is the one most likely to reflect a genuine break. The lab's "breaks halfway" setting shows a strategy giving back its earlier profits.</li>
+<li><b>Crowding.</b> In the quant quake of August 2007, many funds holding similar statistical-arbitrage books unwound simultaneously. Spreads widened rather than converged, and as the lesson on blowups explained, forced selling by one fund inflicted losses on the others.</li>
+<li><b>Costs.</b> The strategy earns many small profits, which costs erode quickly, especially in the less liquid stocks where spreads are often widest.</li></ul>`,
+code: [["Engle–Granger test, half-life and z-score", `import numpy as np, statsmodels.api as sm
+from statsmodels.tsa.stattools import coint
 
-{ id: "m17", track: "Strategies", title: "Market making", lead: "Market makers earn the spread for providing liquidity, and lose to traders who know more than they do.",
-body: `<h3>The business</h3>
-<p>Quote a bid and an ask continuously. When uninformed traders hit you on both sides, you earn the spread with little net position. Firms like Citadel Securities, Jane Street, Virtu and Optiver do this at enormous scale, and it's where many quant trader jobs are.</p>
-<h3>Adverse selection</h3>
-<p>Some counterparties trade because they know the price is about to move (Glosten and Milgrom, 1985). You lose to them every time. Expected profit per trade is roughly h − π·σ: half-spread minus (share of informed flow × the size of the move). Spreads widen when informed flow rises, around news and earnings.</p>
-<h3>Inventory risk</h3>
-<p>Fills leave you holding a position that can move against you. Market makers <b>skew</b> quotes: if you're long, lower both bid and ask to attract buyers and repel sellers (Avellaneda and Stoikov, 2008, formalized this). The lab shows inventory wandering without skew.</p>
-<h3>What it takes</h3>
-<p>Speed, so you can update quotes before getting picked off; models of short-term price movement; and risk limits. This is why market-making interviews hammer on probability, expected value and mental math.</p>`,
-code: [["inventory-skewed quotes", `reservation = mid - gamma * inventory * sigma**2 * horizon
-bid = reservation - half_spread
-ask = reservation + half_spread`]],
+stat, pval, _ = coint(A, B)                  # Engle-Granger with corrected critical values
+beta = sm.OLS(A, sm.add_constant(B)).fit().params.iloc[1]
+S = A - beta * B                              # equation (1)
+
+dS, S_lag = S.diff().dropna(), S.shift(1).dropna()
+slope = sm.OLS(dS, sm.add_constant(S_lag)).fit().params.iloc[1]
+theta = -np.log(1 + slope)
+half_life = np.log(2) / theta                 # equation (3), in days
+
+z = (S - S.rolling(60).mean()) / S.rolling(60).std()   # use formation-period values in practice`]],
 quiz: [
- ["Half-spread 5¢, informed share 30%, move size 10¢. Expected profit per trade?", ["+2¢", "−2¢", "+5¢"], 0, "h − πσ = 5 − 3."],
- ["A market maker is long a lot of inventory. They should…", ["Shade both quotes down", "Widen only the bid", "Stop quoting forever"], 0, "Attract buyers, repel sellers."],
- ["Adverse selection means…", ["You trade most with people who know more than you", "Exchanges choose your trades", "You pick bad stocks"], 0, "Informed flow."]],
-ex: `<p>1. In the lab, find the break-even half-spread when informed share is 40%. Does the simulation agree with h = πσ?</p>
-<p>2. Set skew to 0 and compare maximum inventory with skew at 0.05. Why does a market maker care?</p>`},
+ ["Two stocks have highly correlated daily returns. Is that enough for a pairs trade?", ["No; the price levels must be cointegrated so the spread is stationary", "Yes; correlation guarantees convergence", "Only if both stocks are in the same index"], 0, "Correlated returns can still let prices drift apart indefinitely."],
+ ["A spread follows an AR(1) with coefficient 0.93 per day. What is its half-life?", ["About 9.5 days", "About 0.07 days", "About 93 days"], 0, "θ = −ln 0.93 ≈ 0.073; half-life = ln 2/θ."],
+ ["Why are standard Dickey–Fuller critical values too lenient in the Engle–Granger test?", ["β was estimated from the same data, which makes the residual look more stationary", "Prices are never stationary", "The test assumes normal returns"], 0, "Estimation chooses β to minimise the residual variance."],
+ ["Which trade is most likely to reflect a broken relationship?", ["The one with the widest spread", "The one with the narrowest spread", "All are equally likely"], 0, "Extreme deviations are where genuine breaks are over-represented."]],
+ex: `<p>1. In the lab, turn on the break. How much of the earlier profit is given back? Design a stop rule and describe it.</p>
+<p>2. Vary the entry z from 1 to 3 with costs at 0.2. What is the best value? Is that result trustworthy? (Recall the lesson on what you may conclude.)</p>
+<p>3. Show that the exact discretisation of (2) at interval Δt is S<sub>t+Δt</sub> = μ + e<sup>−θΔt</sup>(S<sub>t</sub> − μ) + noise, and derive the stationary variance in (3).</p>
+<p>4. Explain why regressing A on B and B on A give different β, and therefore different spreads. Which should a trader use, and does it matter for the cointegration test?</p>`},
+
+{ id: "m17", track: "Strategies", title: "Market making", lead: "Market makers stand ready to buy and sell at all times and are paid through the spread. Whether they profit depends on two risks: trading with counterparties who know more, and holding inventory while prices move. This lesson derives the break-even spread under adverse selection, develops the Avellaneda–Stoikov model of optimal quoting with inventory, and explains the economics of the modern electronic market-making industry.",
+body: `<h3>The business</h3>
+<p>A market maker continuously quotes a bid, at which it will buy, and an ask, at which it will sell. If buyers and sellers arrive in balance, it buys at the bid, sells at the ask and earns the spread with little net position. The business is large and concentrated: a handful of electronic firms provide a large share of the liquidity in US equities, options, futures and ETFs, and their trading desks are among the main employers of quantitative traders.</p>
+<p>Profit per unit traded is the <b>spread capture</b> minus three costs: losses to better-informed counterparties, losses on inventory that moves while held, and exchange fees net of rebates. The first two are the substance of the problem.</p>
+<h3>Adverse selection</h3>
+<p>The model of Glosten and Milgrom (1985), introduced in the lesson on market mechanics, can be solved in a simple case. Let the asset be worth μ + σ or μ − σ with equal probability. A fraction π of arriving traders know which, and buy if it is high and sell if it is low; the rest buy or sell at random. A competitive market maker sets the ask equal to the asset's expected value given that someone buys:</p>
+<p class="eq">ask = E[V | buy] = μ + πσ,   bid = μ − πσ<span>(1)</span></p>
+<p>so the break-even half-spread is h = πσ. The spread is the product of how much informed traders know and how many of them there are. It widens before earnings announcements, when σ rises, and in stocks where insiders or specialists dominate trading, when π rises. A market maker quoting tighter than πσ loses money on average however many trades it does.</p>
+<div class="wk"><p class="wkh">Worked example</p><p>A stock's value will move by ±0.5% on news, and 10% of order flow is informed. Break-even half-spread is 0.1 × 0.5% = 5 basis points, a full spread of 10. If informed flow doubles to 20% ahead of an announcement, the break-even spread doubles to 20 basis points. Market makers who cannot detect the change in π lose to those who can.</p></div>
+<p>This logic explains <b>payment for order flow</b>. Orders from retail investors are, on average, less informed than orders from institutions, so filling them carries less adverse selection. Wholesale market makers therefore pay brokers to route retail orders to them, and can still offer those orders prices better than the public quote. Whether the arrangement benefits retail investors overall, or whether the order flow should instead reach the public market, is an active regulatory debate.</p>
+<h3>Inventory risk</h3>
+<p>Fills arrive randomly, so a market maker's inventory wanders, and while it holds a position, price moves create gains and losses unrelated to the spread. Ho and Stoll (1981) showed that a risk-averse dealer should shade quotes to manage inventory. Avellaneda and Stoikov (2008) derived the optimal quotes for a dealer with exponential utility, risk aversion γ, inventory q and time remaining T − t, when order arrival intensity decays exponentially with distance from the mid, at rate k. Quotes are centred not on the mid-price s but on a <b>reservation price</b></p>
+<p class="eq">r = s − qγσ²(T − t)<span>(2)</span></p>
+<p>with total spread</p>
+<p class="eq">δ<sup>a</sup> + δ<sup>b</sup> = γσ²(T − t) + (2/γ) ln(1 + γ/k)<span>(3)</span></p>
+<p>A dealer who is long (q &gt; 0) lowers both quotes, making its ask more attractive to buyers and its bid less attractive to sellers, so that inventory drifts back toward zero. The skew is stronger when the position is larger, volatility higher or the horizon longer. The spread itself has two parts: a risk premium for holding inventory and a term reflecting how sensitive order flow is to price. The lab shows inventory wandering freely without skew and mean-reverting with it.</p>
+<h3>Speed and being picked off</h3>
+<p>A posted quote is a free option offered to the market. When public information moves an asset's value, such as a futures price moving before the related stocks, any quote not yet updated is stale, and the fastest traders buy from it or sell to it before the market maker can cancel. Budish, Cramton and Shim (2015) showed that this <b>sniping</b> is an unavoidable cost of continuous trading and must be recovered through wider spreads. It is why market makers invest heavily in latency, why microseconds are commercially valuable, and why the short-term price prediction models of market makers focus on the next few seconds.</p>
+<h3>What it takes</h3>
+<p>Successful market making combines three capabilities: short-horizon models of fair value and of the information content of order flow, which estimate π and σ in real time; low latency, to update quotes before being picked off; and disciplined risk limits on inventory and on correlated positions across instruments. The mathematics of the problem, expected value under asymmetric information and inventory dynamics, explains why interviews for these roles concentrate on probability, expected value and fast mental arithmetic.</p>`,
+code: [["Break-even spread and Avellaneda–Stoikov quotes", `import numpy as np
+
+pi, sigma_move = 0.10, 0.005
+half_spread = pi * sigma_move               # (1): 5 bps
+
+def as_quotes(s, q, gamma, sigma, tau, k):
+    r = s - q * gamma * sigma**2 * tau      # (2) reservation price
+    total = gamma * sigma**2 * tau + (2 / gamma) * np.log(1 + gamma / k)   # (3)
+    return r - total / 2, r + total / 2     # bid, ask
+
+as_quotes(s=100, q=5, gamma=0.1, sigma=2, tau=1, k=1.5)`]],
+quiz: [
+ ["In the simple Glosten–Milgrom model, what half-spread lets a market maker break even?", ["The informed share times the size of the value move, πσ", "Zero", "σ, whatever the informed share"], 0, "From (1): ask = μ + πσ."],
+ ["Why do wholesale market makers pay brokers for retail order flow?", ["Retail orders carry less adverse selection, so they are cheaper to fill", "Retail orders are larger", "Regulators require it"], 0, "Less informed flow means lower expected losses per trade."],
+ ["An Avellaneda–Stoikov market maker is long inventory. How does it shift its quotes?", ["Lowers both bid and ask", "Raises both", "Widens the spread symmetrically only"], 0, "The reservation price r = s − qγσ²(T − t) falls when q > 0."],
+ ["What is 'sniping' in a continuous market?", ["Trading against stale quotes before they can be updated after public news", "Cancelling orders before they fill", "Placing very large orders"], 0, "Budish, Cramton and Shim: it is a cost of speed competition, recovered through spreads."]],
+ex: `<p>1. In the lab, find the break-even half-spread when the informed share is 40%. Does the simulation agree with h = πσ?</p>
+<p>2. Set skew to 0 and compare the maximum inventory with skew at 0.05. Why does a market maker care, using (2)?</p>
+<p>3. Derive (1). Then generalise: if uninformed traders buy with probability ½ but informed traders make up π of flow, compute E[V | sell] and show the bid is symmetric.</p>
+<p>4. In (3), what happens to the spread as γ → 0? Interpret the limit. (Hint: (2/γ) ln(1 + γ/k) → 2/k.)</p>`},
 
 { id: "m18", track: "Strategies", title: "Machine learning without fooling yourself", lead: "The standard machine-learning workflow assumes independent observations and plentiful signal. Financial data offers neither, and applying the workflow unchanged produces impressive accuracy that vanishes in live trading. This lesson identifies the specific mechanisms of leakage, derives the purging and embargo procedures that prevent them, and sets realistic expectations for what a valid model can achieve.",
 body: `<h3>Why finance is hard for machine learning</h3>
@@ -4734,14 +4920,14 @@ const KEY = {
   m9: ["The maximum-Sharpe tangency portfolio is w ∝ Σ⁻¹(μ − r_f), and two-fund separation means every mean-variance investor holds it, scaled by risk tolerance.", "Σ⁻¹ amplifies estimation error, so naive optimisers maximise error; out of sample even 1/N is hard to beat.", "Minimum variance, shrinkage, Black-Litterman, constraints and risk parity are all ways of making the optimiser robust to its inputs."],
   m10: ["CAPM says expected excess return is beta times the market premium, because only undiversifiable risk earns a premium.", "The security market line is too flat and beta explains little of the cross-section, so multi-factor models (size, value, momentum, profitability, investment) replaced it.", "Alpha is what remains after factor exposures; much apparent skill is cheap factor tilt, and published anomalies shrink by about half after publication."],
   m11: ["Kelly stakes f* = p − (1 − p)/b, or leverage μ/σ² for a continuous strategy, maximising long-run growth at SR²/2.", "Growth falls to zero at twice Kelly because volatility drag rises with the square of size.", "Half Kelly keeps 75% of the growth while cutting the chance of ever halving from 50% to 12.5%, and protects against overestimated edges."],
-  m12: ["The order book is a queue of limit orders at each price.", "Big orders eat through the book and move the price (impact grows like √size).", "Execution costs often decide whether a strategy works at all."],
-  m21: ["Bond prices fall when yields rise.", "Duration is the price sensitivity to rates; convexity is the curve's bend.", "The yield curve is the market's forecast of rates and growth."],
-  m13: ["A call pays above the strike; a put pays below it.", "Options let you shape payoffs: insure, speculate, or sell volatility.", "Put-call parity ties calls, puts, stock and cash together."],
-  m14: ["Black-Scholes prices an option from five inputs; only volatility is unknown.", "The Greeks are sensitivities: delta, gamma, theta, vega.", "Implied volatility is what traders actually quote: the market's price of uncertainty."],
+  m12: ["Market impact follows a square-root law, I ≈ Yσ√(Q/V), so cost per share rises with the square root of size and total cost with its 3/2 power.", "Impact sets capacity: a strategy earning α per trade maximises profit at √(Q/V) = 2α/(3Yσ) and is wiped out at α/(Yσ).", "Optimal execution trades impact against timing risk (Almgren–Chriss), and continuous markets reward speed through sniping of stale quotes."],
+  m21: ["A bond is priced from discount factors; modified duration is its percentage price sensitivity to yield and convexity the second-order correction.", "Forward rates follow from the curve by no-arbitrage, but they exceed realised short rates on average: the term premium.", "Curve moves are mostly level, slope and curvature, and Merton's model prices credit as an option on the firm's assets."],
+  m13: ["Calls pay max(S − K, 0) and puts max(K − S, 0); combinations across strikes can replicate essentially any payoff at expiry.", "Put-call parity, C − P = S − Ke^(−rT), and the no-arbitrage bounds hold with no model at all, only the absence of arbitrage.", "The second derivative of call prices in the strike is the market's risk-neutral distribution, which since 1987 shows a fat left tail."],
+  m14: ["A delta hedge makes the option riskless, so its price satisfies the Black-Scholes equation and cannot depend on the stock's expected return.", "The price is a risk-neutral expectation; N(d₂) is the risk-neutral exercise probability and N(d₁) the hedge ratio.", "Hedged options trade gamma against theta, Θ ≈ −½σ²S²Γ, so options traders profit when realised volatility exceeds implied; the skew corrects the model's normality."],
   m15: ["Stock prices are modelled as geometric Brownian motion.", "Monte Carlo prices anything by simulating many paths and averaging.", "Its error shrinks like 1 ÷ √(number of paths)."],
-  m20: ["Trend following bets moves continue; mean reversion bets they snap back.", "Each works on different time scales and assets.", "Trend has tended to make money in crises (\"crisis alpha\")."],
-  m16: ["Pairs trading bets the gap between related assets closes.", "It needs cointegration, not just correlation.", "Crowded stat-arb trades can all unwind at once (the 2007 quant quake)."],
-  m17: ["Market makers earn the spread and lose to better-informed traders.", "They manage inventory by shifting their quotes.", "Speed and risk control, not prediction, are the business."],
+  m20: ["Trend and reversal are bets on the sign of return autocorrelation; a lag-one autocorrelation ρ gives a daily-rule Sharpe of about ρ√252 before costs.", "The sign depends on horizon: reversal over a month, momentum over 3–12 months, reversal again over 3–5 years.", "Cross-sectional momentum crashes in sharp rebounds after declines because it is then short high-beta losers; volatility scaling reduces the damage."],
+  m16: ["A pairs trade needs cointegrated price levels, a stationary spread A − βB, not merely correlated returns.", "Modelled as an Ornstein–Uhlenbeck process, the spread's half-life ln 2/θ sets the typical trade length and its stationary sd sets the z-score scale.", "Professional stat arb trades factor residuals across hundreds of stocks; it fails when relationships break, when crowded books unwind, or when costs eat small profits."],
+  m17: ["With informed share π and value move σ, a market maker breaks even at half-spread πσ, which is why spreads widen around news and why retail flow is paid for.", "A dealer with inventory q quotes around a reservation price s − qγσ²(T − t), skewing quotes to push inventory back toward zero.", "Quotes are free options to faster traders, so latency, short-horizon fair-value models and inventory limits are the core of the business."],
   m18: ["Overlapping labels plus shuffled folds let a model memorise neighbours, so it 'predicts' even a random walk.", "Purging removes training labels that overlap test labels, embargo removes the buffer after, and walk-forward testing mimics live trading.", "Model search is multiple testing; honest return prediction has R² well under 1%, so a striking accuracy figure usually signals leakage."],
   m19: ["Leverage L is wiped out by a move of −1/L, so limits must be set by the tail over the time needed to exit, not by volatility.", "Negatively skewed strategies look safest in calm data, so they attract the most leverage; median returns rise while ruin becomes near-certain.", "Losses become collapses through feedback: margin spirals, forced selling at the worst time (the limits of arbitrage) and crowded positions unwinding together."],
   ml1: ["Logistic regression turns a linear score into a probability.", "Accuracy misleads; judge by log-loss, calibration and P&L after costs.", "Always fit it first as the baseline."],
@@ -5100,13 +5286,13 @@ const SRC = {
   m6: [["Glosten, L. R., Jagannathan, R., &amp; Runkle, D. E. (1993). On the relation between the expected value and the volatility of the nominal excess return on stocks. <i>Journal of Finance</i>, 48(5), 1779–1801.", "Asymmetric GARCH."], ["Andersen, T. G., Bollerslev, T., Diebold, F. X., &amp; Labys, P. (2003). Modeling and forecasting realized volatility. <i>Econometrica</i>, 71(2), 579–625.", "Realised volatility from intraday data."], ["Corsi, F. (2009). A simple approximate long-memory model of realized volatility. <i>Journal of Financial Econometrics</i>, 7(2), 174–196.", "The HAR model."], ["Carr, P., &amp; Wu, L. (2009). Variance risk premiums. <i>Review of Financial Studies</i>, 22(3), 1311–1341.", "Implied exceeds realised variance."], ["Engle, R. F. (1982). Autoregressive conditional heteroscedasticity with estimates of the variance of United Kingdom inflation. <i>Econometrica</i>, 50(4), 987–1007.", "ARCH, the idea that won the 2003 Nobel."], ["Bollerslev, T. (1986). Generalized autoregressive conditional heteroskedasticity. <i>Journal of Econometrics</i>, 31(3), 307–327.", "GARCH(1,1)."], ["Moreira, A., &amp; Muir, T. (2017). Volatility-managed portfolios. <i>Journal of Finance</i>, 72(4), 1611–1644.", "Scaling exposure down when volatility is high raises Sharpe ratios across factors."]],
   m11: [["Breiman, L. (1961). Optimal gambling systems for favorable games. <i>Proceedings of the Fourth Berkeley Symposium on Mathematical Statistics and Probability</i>, 1, 65–78.", "Kelly's growth-optimal properties."], ["Samuelson, P. A. (1979). Why we should not make mean log of wealth big though years to act are long. <i>Journal of Banking &amp; Finance</i>, 3(4), 305–307.", "The objection to log utility, in one-syllable words."], ["Grossman, S. J., &amp; Zhou, Z. (1993). Optimal investment strategies for controlling drawdowns. <i>Mathematical Finance</i>, 3(3), 241–276.", "Sizing under a drawdown floor."], ["Kelly, J. L. (1956). A new interpretation of information rate. <i>Bell System Technical Journal</i>, 35(4), 917–926.", "The original, framed as a gambler with a noisy private wire."], ["Thorp, E. O. (2006). The Kelly criterion in blackjack, sports betting and the stock market. In <i>Handbook of Asset and Liability Management</i>, Vol. 1. Elsevier.", "A practitioner's account of using it with real money."]],
   m19: [["Brunnermeier, M. K., &amp; Pedersen, L. H. (2009). Market liquidity and funding liquidity. <i>Review of Financial Studies</i>, 22(6), 2201–2238.", "Liquidity spirals."], ["Khandani, A. E., &amp; Lo, A. W. (2011). What happened to the quants in August 2007? Evidence from factors and transactions data. <i>Journal of Financial Markets</i>, 14(1), 1–46.", "The quant quake reconstructed."], ["Jorion, P. (2000). Risk management lessons from Long-Term Capital Management. <i>European Financial Management</i>, 6(3), 277–300.", "How LTCM's risk model understated its true exposure."], ["Shleifer, A., &amp; Vishny, R. W. (1997). The limits of arbitrage. <i>Journal of Finance</i>, 52(1), 35–55.", "Why arbitrageurs are forced out exactly when their trades are most attractive."]],
-  m12: [["Kyle, A. S. (1985). Continuous auctions and insider trading. <i>Econometrica</i>, 53(6), 1315–1335.", "Price impact derived from informed trading: Kyle's lambda."], ["Almgren, R., &amp; Chriss, N. (2000). Optimal execution of portfolio transactions. <i>Journal of Risk</i>, 3(2), 5–39.", "The trade-off between impact cost and timing risk."]],
-  m17: [["Glosten, L. R., &amp; Milgrom, P. R. (1985). Bid, ask and transaction prices in a specialist market with heterogeneously informed traders. <i>Journal of Financial Economics</i>, 14(1), 71–100.", "The spread as protection against adverse selection."], ["Avellaneda, M., &amp; Stoikov, S. (2008). High-frequency trading in a limit order book. <i>Quantitative Finance</i>, 8(3), 217–224.", "Optimal quotes when inventory is risky."]],
-  m20: [["Moskowitz, T. J., Ooi, Y. H., &amp; Pedersen, L. H. (2012). Time series momentum. <i>Journal of Financial Economics</i>, 104(2), 228–250.", "Trend following across 58 futures markets."], ["Jegadeesh, N., &amp; Titman, S. (1993). Returns to buying winners and selling losers. <i>Journal of Finance</i>, 48(1), 65–91.", "Cross-sectional momentum."]],
-  m16: [["Gatev, E., Goetzmann, W. N., &amp; Rouwenhorst, K. G. (2006). Pairs trading: Performance of a relative-value arbitrage rule. <i>Review of Financial Studies</i>, 19(3), 797–827.", "The distance method tested on 1962–2002 data."], ["Khandani, A. E., &amp; Lo, A. W. (2011). What happened to the quants in August 2007? <i>Journal of Financial Markets</i>, 14(1), 1–46.", "Reconstructs the quant quake from factor and transactions data."]],
-  m21: [["Litterman, R., &amp; Scheinkman, J. (1991). Common factors affecting bond returns. <i>Journal of Fixed Income</i>, 1(1), 54–61.", "Level, slope and curvature explain nearly all yield-curve movement."]],
-  m13: [["Stoll, H. R. (1969). The relationship between put and call option prices. <i>Journal of Finance</i>, 24(5), 801–824.", "Put-call parity, stated and tested."], ["Hull, J. C. <i>Options, Futures, and Other Derivatives</i>. Pearson (any recent edition).", "Chapters 10–11: option mechanics and price bounds."]],
-  m14: [["Black, F., &amp; Scholes, M. (1973). The pricing of options and corporate liabilities. <i>Journal of Political Economy</i>, 81(3), 637–654.", "The paper."], ["Merton, R. C. (1973). Theory of rational option pricing. <i>Bell Journal of Economics and Management Science</i>, 4(1), 141–183.", "The continuous-time argument and its generalizations."]],
+  m12: [["Roll, R. (1984). A simple implicit measure of the effective bid-ask spread in an efficient market. <i>Journal of Finance</i>, 39(4), 1127–1139.", "The spread inferred from return autocovariance."], ["Almgren, R., Thum, C., Hauptmann, E., &amp; Li, H. (2005). Direct estimation of equity market impact. <i>Risk</i>, 18(7), 58–62.", "Empirical evidence for the square-root law."], ["Hendershott, T., Jones, C. M., &amp; Menkveld, A. J. (2011). Does algorithmic trading improve liquidity? <i>Journal of Finance</i>, 66(1), 1–33.", "Algorithmic trading narrowed spreads."], ["Budish, E., Cramton, P., &amp; Shim, J. (2015). The high-frequency trading arms race: Frequent batch auctions as a market design response. <i>Quarterly Journal of Economics</i>, 130(4), 1547–1621.", "Sniping and the case for batch auctions."], ["Kirilenko, A., Kyle, A. S., Samadi, M., &amp; Tuzun, T. (2017). The Flash Crash: High-frequency trading in an electronic market. <i>Journal of Finance</i>, 72(3), 967–998.", "High-frequency traders during May 6, 2010."], ["Kyle, A. S. (1985). Continuous auctions and insider trading. <i>Econometrica</i>, 53(6), 1315–1335.", "Price impact derived from informed trading: Kyle's lambda."], ["Almgren, R., &amp; Chriss, N. (2000). Optimal execution of portfolio transactions. <i>Journal of Risk</i>, 3(2), 5–39.", "The trade-off between impact cost and timing risk."]],
+  m17: [["Ho, T., &amp; Stoll, H. R. (1981). Optimal dealer pricing under transactions and return uncertainty. <i>Journal of Financial Economics</i>, 9(1), 47–73.", "Inventory risk and quote shading."], ["Budish, E., Cramton, P., &amp; Shim, J. (2015). The high-frequency trading arms race. <i>Quarterly Journal of Economics</i>, 130(4), 1547–1621.", "Why stale quotes are picked off."], ["Glosten, L. R., &amp; Milgrom, P. R. (1985). Bid, ask and transaction prices in a specialist market with heterogeneously informed traders. <i>Journal of Financial Economics</i>, 14(1), 71–100.", "The spread as protection against adverse selection."], ["Avellaneda, M., &amp; Stoikov, S. (2008). High-frequency trading in a limit order book. <i>Quantitative Finance</i>, 8(3), 217–224.", "Optimal quotes when inventory is risky."]],
+  m20: [["Lo, A. W., &amp; MacKinlay, A. C. (1988). Stock market prices do not follow random walks: Evidence from a simple specification test. <i>Review of Financial Studies</i>, 1(1), 41–66.", "The variance ratio test."], ["De Bondt, W. F. M., &amp; Thaler, R. (1985). Does the stock market overreact? <i>Journal of Finance</i>, 40(3), 793–805.", "Long-horizon reversal."], ["Daniel, K., &amp; Moskowitz, T. J. (2016). Momentum crashes. <i>Journal of Financial Economics</i>, 122(2), 221–247.", "When and why momentum crashes."], ["Hurst, B., Ooi, Y. H., &amp; Pedersen, L. H. (2017). A century of evidence on trend-following investing. <i>Journal of Portfolio Management</i>, 44(1), 15–29.", "Trend-following since the 1880s."], ["Koijen, R. S. J., Moskowitz, T. J., Pedersen, L. H., &amp; Vrugt, E. B. (2018). Carry. <i>Journal of Financial Economics</i>, 127(2), 197–225.", "Carry across asset classes."], ["Moskowitz, T. J., Ooi, Y. H., &amp; Pedersen, L. H. (2012). Time series momentum. <i>Journal of Financial Economics</i>, 104(2), 228–250.", "Trend following across 58 futures markets."], ["Jegadeesh, N., &amp; Titman, S. (1993). Returns to buying winners and selling losers. <i>Journal of Finance</i>, 48(1), 65–91.", "Cross-sectional momentum."]],
+  m16: [["Engle, R. F., &amp; Granger, C. W. J. (1987). Co-integration and error correction: Representation, estimation, and testing. <i>Econometrica</i>, 55(2), 251–276.", "Cointegration and its two-step test."], ["Avellaneda, M., &amp; Lee, J.-H. (2010). Statistical arbitrage in the U.S. equities market. <i>Quantitative Finance</i>, 10(7), 761–782.", "Trading factor residuals as Ornstein–Uhlenbeck processes."], ["Do, B., &amp; Faff, R. (2010). Does simple pairs trading still work? <i>Financial Analysts Journal</i>, 66(4), 83–95.", "The decline of pairs-trading profits."], ["Gatev, E., Goetzmann, W. N., &amp; Rouwenhorst, K. G. (2006). Pairs trading: Performance of a relative-value arbitrage rule. <i>Review of Financial Studies</i>, 19(3), 797–827.", "The distance method tested on 1962–2002 data."], ["Khandani, A. E., &amp; Lo, A. W. (2011). What happened to the quants in August 2007? <i>Journal of Financial Markets</i>, 14(1), 1–46.", "Reconstructs the quant quake from factor and transactions data."]],
+  m21: [["Fama, E. F., &amp; Bliss, R. R. (1987). The information in long-maturity forward rates. <i>American Economic Review</i>, 77(4), 680–692.", "Forward rates predict excess bond returns."], ["Cochrane, J. H., &amp; Piazzesi, M. (2005). Bond risk premia. <i>American Economic Review</i>, 95(1), 138–160.", "A single factor predicts excess returns across maturities."], ["Estrella, A., &amp; Hardouvelis, G. A. (1991). The term structure as a predictor of real economic activity. <i>Journal of Finance</i>, 46(2), 555–576.", "The yield-curve slope and recessions."], ["Merton, R. C. (1974). On the pricing of corporate debt: The risk structure of interest rates. <i>Journal of Finance</i>, 29(2), 449–470.", "Equity as a call on the firm's assets."], ["Litterman, R., &amp; Scheinkman, J. (1991). Common factors affecting bond returns. <i>Journal of Fixed Income</i>, 1(1), 54–61.", "Level, slope and curvature explain nearly all yield-curve movement."]],
+  m13: [["Merton, R. C. (1973). Theory of rational option pricing. <i>Bell Journal of Economics and Management Science</i>, 4(1), 141–183.", "No-arbitrage bounds and early exercise."], ["Breeden, D. T., &amp; Litzenberger, R. H. (1978). Prices of state-contingent claims implicit in option prices. <i>Journal of Business</i>, 51(4), 621–651.", "Option prices reveal the risk-neutral density."], ["Stoll, H. R. (1969). The relationship between put and call option prices. <i>Journal of Finance</i>, 24(5), 801–824.", "Put-call parity, stated and tested."], ["Hull, J. C. <i>Options, Futures, and Other Derivatives</i>. Pearson (any recent edition).", "Chapters 10–11: option mechanics and price bounds."]],
+  m14: [["Harrison, J. M., &amp; Pliska, S. R. (1981). Martingales and stochastic integrals in the theory of continuous trading. <i>Stochastic Processes and their Applications</i>, 11(3), 215–260.", "No arbitrage and risk-neutral pricing."], ["Rubinstein, M. (1994). Implied binomial trees. <i>Journal of Finance</i>, 49(3), 771–818.", "The post-1987 volatility smile."], ["Heston, S. L. (1993). A closed-form solution for options with stochastic volatility. <i>Review of Financial Studies</i>, 6(2), 327–343.", "Stochastic volatility."], ["Dupire, B. (1994). Pricing with a smile. <i>Risk</i>, 7(1), 18–20.", "Local volatility fitted to the surface."], ["Leland, H. E. (1985). Option pricing and replication with transactions costs. <i>Journal of Finance</i>, 40(5), 1283–1301.", "Hedging costs and adjusted volatility."], ["Black, F., &amp; Scholes, M. (1973). The pricing of options and corporate liabilities. <i>Journal of Political Economy</i>, 81(3), 637–654.", "The paper."], ["Merton, R. C. (1973). Theory of rational option pricing. <i>Bell Journal of Economics and Management Science</i>, 4(1), 141–183.", "The continuous-time argument and its generalizations."]],
   g2: [["Kirilenko, A., Kyle, A. S., Samadi, M., &amp; Tuzun, T. (2017). The Flash Crash: High-frequency trading in an electronic market. <i>Journal of Finance</i>, 72(3), 967–998.", "Who traded what on 6 May 2010, from audit-trail data."], ["Lowenstein, R. (2000). <i>When Genius Failed: The Rise and Fall of Long-Term Capital Management</i>. Random House.", "The narrative history of LTCM."]],
   g3: [["Fama, E. F., &amp; French, K. R. (2010). Luck versus skill in the cross-section of mutual fund returns. <i>Journal of Finance</i>, 65(5), 1915–1947.", "Few active funds show skill beyond what luck produces."], ["Asness, C. S., Moskowitz, T. J., &amp; Pedersen, L. H. (2013). Value and momentum everywhere. <i>Journal of Finance</i>, 68(3), 929–985.", "Two of the most robust factors, across eight asset classes."]],
 };
