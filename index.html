@@ -330,6 +330,13 @@ article#lesson{padding-top:32px}
 body.home .wrap{padding-left:max(16px,1.6vw)}
 body.home article#lesson{padding-top:32px}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}nav.rail{position:static;top:auto;height:auto;max-height:none;background:none;border-right:0;padding:12px 0 6px}article#lesson{padding-top:8px}}
+.railhide{display:block;width:100%;margin:0 0 12px;padding:8px 10px;font:600 13px var(--sans);color:var(--muted);background:none;border:1px solid var(--line);border-radius:2px;cursor:pointer;text-align:left}
+.railhide:hover{color:var(--ink);border-color:var(--ink)}
+.railshow{display:none;position:fixed;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:40;font:600 14px var(--sans);padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--bg);border:0;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer}
+body.railoff nav.rail{display:none}
+body.railoff .wrap{grid-template-columns:minmax(0,1fr);padding-left:max(16px,2.4vw,env(safe-area-inset-left,0px))}
+body.railoff:not(.home) .railshow{display:block}
+@media(max-width:900px){.railhide{width:auto;flex:none;margin:0;align-self:center;white-space:nowrap}nav.rail .mode{flex:none;margin:0;align-self:center}nav.rail .mode button{flex:none;white-space:nowrap;padding:0 12px}nav.rail .rv{flex:none;white-space:nowrap}body.railoff .wrap{padding-left:max(5vw,16px)}}
 @media(prefers-reduced-motion:no-preference){.row .bar i,.div i{transition:width .2s,left .2s}}
 </style>
 
@@ -346,6 +353,7 @@ body.home article#lesson{padding-top:32px}
 
 <div class="wrap gut">
   <nav class="rail" id="rail" aria-label="Lessons"></nav>
+  <button class="railshow" id="railShow" aria-label="Show the lesson list">☰ Lessons</button>
   <article id="lesson" aria-live="polite"></article>
 </div>
 <footer class="sitefoot gut"><div class="sfin"><img id="footCrest" alt=""><div class="sfname"><b>Rasmussen School of Quantitative Finance</b><span>Published by Evan Rasmussen · Lincoln, Nebraska</span></div><nav class="sflinks" aria-label="Publisher"><a href="https://www.linkedin.com/in/evan-rasmussen-46398b406/" target="_blank" rel="noopener">LinkedIn</a><a href="https://x.com/evanDrasmussen" target="_blank" rel="noopener">X @evanDrasmussen</a></nav><p class="sfnote">An independent self-study school. Not affiliated with any university or firm, and nothing here is investment advice.</p></div></footer>
@@ -5883,14 +5891,18 @@ const shuffleOpts = (id, qi, n) => { const r = rng([...id].reduce((a, c) => a * 
 let prog = {};
 try { prog = JSON.parse(localStorage.getItem("ccq-progress") || "{}") || {}; } catch { prog = {}; }
 const save = () => { try { localStorage.setItem("ccq-progress", JSON.stringify(prog)); } catch {} };
+function setRail(off) { document.body.classList.toggle("railoff", off); store.set("ccq-railoff", off); if (!off) window.scrollTo({ top: 0 }); }
+document.body.classList.toggle("railoff", !!store.get("ccq-railoff", false));
+document.getElementById("railShow").addEventListener("click", () => setRail(false));
 function renderChrome(cur) {
   const V = visible(), done = V.filter((l) => prog[l.id]).length, left = V.filter((l) => !prog[l.id]).reduce((t, l) => t + mins(l), 0);
   $("progLbl").textContent = `${done} of ${V.length} lessons in ${mode === "ess" ? "QF 101" : "QF 201"} complete · about ${Math.round(left / 60)} h left`;
   $("segs").style.setProperty("--n", V.length);
   $("segs").innerHTML = V.map((l) => `<i class="${prog[l.id] ? "on" : ""}" title="${esc(l.title)}"></i>`).join("");
-  let h = `<div class="mode" role="group" aria-label="Which course"><button data-m="ess" class="${mode === "ess" ? "on" : ""}">QF 101 · ${ESS.size}</button><button data-m="all" class="${mode === "all" ? "on" : ""}">QF 201 · ${PATHS.all.flatMap((x) => x[1]).length}</button></div><a href="#review" class="${cur === "review" ? "cur" : ""}" style="font-weight:700"><span class="n">↻</span>Daily review${dueCards().length ? `<span class="ck" style="color:var(--mag)">${dueCards().length} due</span>` : ""}</a>`, tr = "";
+  let h = `<button class="railhide" id="railHide" aria-label="Hide the lesson list">‹ Hide lessons</button><div class="mode" role="group" aria-label="Which course"><button data-m="ess" class="${mode === "ess" ? "on" : ""}">QF 101 · ${ESS.size}</button><button data-m="all" class="${mode === "all" ? "on" : ""}">QF 201 · ${PATHS.all.flatMap((x) => x[1]).length}</button></div><a href="#review" class="${cur === "review" ? "cur" : ""}" style="font-weight:700"><span class="n">↻</span>Daily review${dueCards().length ? `<span class="ck" style="color:var(--mag)">${dueCards().length} due</span>` : ""}</a>`, tr = "";
   V.forEach((l, i) => { const sc = sectionOf(l.id); if (sc !== tr) { tr = sc; h += `<div class="track">${esc(sc)}</div>`; } h += `<a href="#${l.id}" class="${l.id === cur ? "cur" : ""}"><span class="n">${i + 1}</span>${esc(l.title)}${prog[l.id] ? '<span class="ck">✓</span>' : ""}</a>`; });
   $("rail").innerHTML = h;
+  $("railHide").addEventListener("click", () => setRail(true));
   $("rail").querySelectorAll("[data-m]").forEach((b) => b.addEventListener("click", () => { mode = b.dataset.m; store.set("ccq-mode", mode); render(); }));
   const a = $("rail").querySelector(".cur"); if (a && window.innerWidth <= 900) a.scrollIntoView({ block: "nearest", inline: "center" });
 }
