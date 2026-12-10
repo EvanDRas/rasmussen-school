@@ -2493,28 +2493,40 @@ ex: `<p>Consider a hypothetical company: <b>P/E 30 · P/S 6 · PEG 2 · net marg
 <p>5. Using (1), what information coefficient would a strategy need to reach an information ratio of 0.5 with 100 independent bets a year? If the 500 stocks in a universe behave like only 50 independent bets, what IC is needed instead?</p>
 <p>6. Explain why grouping three valuation ratios into one category before weighting changes the effective weight on valuation. Compute the effective weight if instead all eleven metrics were averaged directly with equal weights.</p>`},
 
-{ id: "l2", track: "Quant", title: "Calibration", lead: "A label only carries information if it separates stocks. When BUY fires for two-thirds of companies, it tells you almost nothing.",
-body: `<h3>The bug: v1's bands were hand-set</h3>
-<p>Formula v1 used cutoffs of 72 / 58 / 42 / 28. Against real data, the median S&P large cap scores about <b>60–62</b> on these anchors, so a BUY at 58 described an <i>ordinary healthy large cap</i>. The live ledger showed it: of the first 161 calls, about 68% were BUY or better and about 2% were SELL.</p>
+{ id: "l2", track: "Quant", title: "Calibration", lead: "A label carries information only if it separates cases, and a probability is useful only if events happen as often as it says. This lesson treats both senses of calibration: setting rating bands from the empirical distribution, as in the case study's repair of a label that fired for two-thirds of companies, and testing probability forecasts with reliability diagrams and the Brier score. It ends with the discipline of versioning that keeps measurements comparable.",
+body: `<h3>Two meanings of calibration</h3>
+<p>The word is used in two related ways. A <b>rating scale</b> is calibrated when each label corresponds to a known, stable position in the distribution of the thing being rated: "BUY" means top 30%, not "scored above an arbitrary number". A <b>probability forecast</b> is calibrated when, among all occasions on which it says 70%, the event happens about 70% of the time. Both are measurement properties. Neither says the forecast predicts anything useful; that is a separate question, and confusing the two is a common error.</p>
+<h3>The bug: v1's bands were hand-set</h3>
+<p>The case study's first scoring formula, v1, used cutoffs of 72 / 58 / 42 / 28 chosen by judgement. Against real data, the median S&amp;P large cap scores about <b>60–62</b> on these anchors, so a BUY at 58 described an <i>ordinary healthy large cap</i>. The live ledger showed it: of the first 161 calls, about 68% were BUY or better and about 2% were SELL. A label that applies to two-thirds of the population has an information content close to zero. In entropy terms, a binary label that fires with probability p carries −p log₂p − (1 − p) log₂(1 − p) bits, which is maximised at p = 0.5; at the 98-to-2 split between non-SELLs and SELLs it carries about 0.14 bits.</p>
+<p>The same pathology was documented in sell-side research. Barber, Lehavy, McNichols and Trueman (2006) found that before 2002, brokers' buy recommendations vastly outnumbered sells. After NASD Rule 2711 required brokers to disclose the distribution of their ratings, the share of sells rose markedly. Disclosure of the distribution, in effect, forced calibration.</p>
 <h3>The fix: percentile cutoffs (v2)</h3>
-<p>The v2 bands come from the empirical distribution of 16,497 point-in-time S&P scores, cross-checked against the live ledger:</p>
+<p>The v2 bands come from the empirical distribution of 16,497 point-in-time S&amp;P scores, cross-checked against the live ledger:</p>
 <div class="scroll"><table><tr><th>Verdict</th><th class="num">Score</th><th>Means</th></tr><tr><td>STRONG BUY</td><td class="num">≥ 74</td><td>top ~10% of large caps on these metrics</td></tr><tr><td>BUY</td><td class="num">≥ 66</td><td>top ~30%</td></tr><tr><td>HOLD</td><td class="num">≥ 55</td><td>middle ~40%</td></tr><tr><td>SELL</td><td class="num">≥ 47</td><td>bottom ~30%</td></tr><tr><td>STRONG SELL</td><td class="num">&lt; 47</td><td>bottom ~10%</td></tr></table></div>
-<p>Only the <b>bands</b> changed. Scores, anchors and weights stayed the same. A verdict now states <i>rank</i>, which is also how sell-side "relative rating" systems manage to produce SELLs at all.</p>
+<p>Only the <b>bands</b> changed. Scores, anchors and weights stayed the same. Each cutoff is an empirical quantile: the 66 is the score below which about 70% of point-in-time observations fall. A verdict now states <i>rank</i>, which is also how sell-side "relative rating" systems manage to produce SELLs at all.</p>
 <div class="callout"><b>Measurement fix, not a prediction claim.</b> Calibrating to the score distribution makes a label mean something specific. It doesn't make the label predict returns. That's tested separately (the quintile studies in Reading a backtest are the bands' real test, and they came back null).</div>
+<h3>Absolute versus relative labels</h3>
+<p>Percentile bands make labels relative: roughly 30% of stocks will be BUY or better in any period, even if every company improves at once. That is the right design when the question is "which of these should I prefer?" and the wrong one when it is "is this company healthy?". The choice of fixed cutoffs from a long historical sample, as v2 uses, is a compromise: the bands are relative to the history, so the share of BUYs can drift with the market but not without limit. Recalibrating every month on live scores would make the labels purely relative and would let the cutoffs chase whatever the market did that month.</p>
+<h3>Calibrating probabilities</h3>
+<p>For probability forecasts, the tool is the <b>reliability diagram</b>: group forecasts into bins, such as 0–10%, 10–20% and so on, and plot the observed frequency of the event in each bin against the average forecast. A calibrated forecaster lies on the diagonal. The <b>Brier score</b> (Brier, 1950), the mean squared difference between forecast probability and outcome, summarises accuracy, and Murphy (1973) showed that it decomposes into three parts:</p>
+<p class="eq">Brier = Reliability − Resolution + Uncertainty<span>(1)</span></p>
+<p>Reliability measures miscalibration and should be small. Resolution measures how much the forecasts vary with the outcome, how well they separate cases, and should be large. Uncertainty is the variance of the outcome itself and is outside the forecaster's control. The decomposition makes the two senses of calibration precise: a forecaster who always predicts the base rate is perfectly reliable and has zero resolution, the probabilistic version of a label that fires for everyone. Weather forecasters are the classic example of good calibration; machine-learning classifiers often are not, and are recalibrated after training by Platt scaling or isotonic regression.</p>
 <h3>Versioning</h3>
-<p><code>SCORING_VERSION</code> gets stamped on every ledger entry. If two eras of the formula mixed in one statistic, you couldn't tell what you were measuring, so v1 and v2 calls are always kept apart.</p>`,
+<p><code>SCORING_VERSION</code> gets stamped on every ledger entry. If two eras of the formula were mixed in one statistic, you couldn't tell what you were measuring, so v1 and v2 calls are always kept apart. This is the measurement equivalent of not changing the instrument halfway through an experiment, and it costs sample size: the v2 record starts from zero. The alternative, quietly restating history under the new rule, would make the track record look longer and better than it is, the backtest bias of the testing lessons in another form.</p>`,
 code: [["lib/scoring.js", `export const SCORING_VERSION = "v2";
 export const VERDICT_BANDS = [
   [74, "STRONG BUY"], [66, "BUY"], [55, "HOLD"], [47, "SELL"], [-Infinity, "STRONG SELL"],
 ];`], ["scripts/calibrate_bands.py", `print("percentiles:", {p: round(float(np.percentile(arr, p)), 1)
                       for p in (5, 10, 30, 50, 70, 90, 95)})`]],
 quiz: [
- ["What did the v2 update change?", ["Only the verdict bands", "The weights", "The anchors and the bands"], 0, "Scores are identical between v1 and v2. Only the cutoffs moved."],
- ["Did calibrating the bands make the verdicts more predictive?", ["No. It changed what a label means, not whether it predicts anything", "Yes, percentiles are always predictive", "Yes, by about 2%"], 0, "Calibration targets the score distribution, not returns."],
- ["Why is formulaVersion stamped on every ledger entry?", ["So calls made by different formulas are never mixed in one statistic", "For decoration", "Because JSON requires it"], 0, "Mixed eras would measure nothing in particular."]],
+ ["A rating label fires for 68% of companies. What is the main problem?", ["It barely separates companies, so it carries little information", "It is too strict", "It predicts returns badly"], 0, "A label that applies to most cases is close to uninformative."],
+ ["What did percentile cutoffs change, and what did they not change?", ["They fixed what each label means; they did not make labels predict returns", "They made the scores predictive", "They changed the scoring weights"], 0, "Calibration is a measurement fix, tested separately for prediction."],
+ ["A forecaster always predicts the base rate. In Murphy's decomposition, this forecaster has…", ["Perfect reliability and zero resolution", "Zero reliability and high resolution", "A Brier score of zero"], 0, "Calibrated but useless for separating cases."],
+ ["Why are v1 and v2 calls never combined in one statistic?", ["Mixing two versions of a measurement makes the statistic meaningless", "v1 calls were wrong", "The ledger cannot store both"], 0, "Versioning keeps the instrument constant within a measurement."]],
 ex: `<p>1. In the lab, pick "Choose your own BUY cutoff" and find the cutoff that labels about 30% of stocks BUY or better. How close is it to 66?</p>
 <p>2. Suppose you re-calibrated the bands every month using that month's live scores. What would happen to the meaning of "BUY" during a market-wide earnings boom? Is that good or bad?</p>
-<details><summary>Hint</summary><p>Think about absolute labels versus relative ones. Under relative bands there are always roughly 30% BUYs, even if every company got better at once.</p></details>`},
+<details><summary>Hint</summary><p>Think about absolute labels versus relative ones. Under relative bands there are always roughly 30% BUYs, even if every company got better at once.</p></details>
+<p>3. A forecaster's 80% predictions came true 65% of the time over 200 cases. Is the gap larger than chance would produce? Use the binomial standard error.</p>
+<p>4. Compute the information content, in bits, of a label that fires 30% of the time and of one that fires 68% of the time. Why is "content" here not the same as predictive value?</p>`},
 
 { id: "l3", track: "Quant", title: "Backtesting without lying", lead: "A backtest is a counterfactual: what would have happened had a rule been followed in the past, using only what was knowable at each moment. This lesson identifies the ways that counterfactual is corrupted (look-ahead, survivorship, overlapping observations, unrealistic execution and repeated search), quantifies each, and describes the point-in-time discipline that prevents them.",
 body: `<h3>What a backtest claims</h3>
@@ -2652,22 +2664,38 @@ ex: `<p>1. In lab C, find the price today that makes a BUY exactly break even ag
 <p>3. Derive (1) for clusters of equal size m, assuming equal variances, correlation ρ within clusters and zero correlation between them.</p>
 <p>4. A forward test logs one call per trading day on one stock, with a true edge of 5% a year and tracking error of 25%. Using the formula in the section on duration, how many years are needed to reach t = 2? What does this suggest about evaluating individual stock-picking from personal experience?</p>`},
 
-{ id: "l6", track: "Quant", title: "Statistics of the track record", lead: "A percentage means nothing without its sample size, and the sample size means nothing if the samples are copies of each other.",
+{ id: "l6", track: "Quant", title: "Statistics of the track record", lead: "A hit rate means nothing without its sample size, and the sample size means nothing if the observations are copies of one another. This lesson derives the standard error of a hit rate and the sample needed to detect a small edge, develops the effective sample size for correlated calls, shows why cross-sectional correlation makes a large daily ledger accumulate evidence slowly, and adds base rates and Bayesian shrinkage to the toolkit for judging any record.",
 body: `<h3>The error band</h3>
-<p>The standard error of a hit rate near 50% is <code>√(0.25 / n)</code>, so the 95% band is <code>±1.96 × √(0.25 / n)</code>. With 100 calls that's ±9.8 points. With 1,000 it's ±3.1 points. The case-study app's record view prints this band so a 54% on 80 calls can't pass for skill.</p>
+<p>A record of n independent calls, each right with probability p, has a number of hits that is binomial, so the observed hit rate p̂ has standard error √(p(1 − p)/n). Near 50% this is √(0.25/n), and the 95% band is</p>
+<p class="eq">p̂ ± 1.96 √(0.25 / n)<span>(1)</span></p>
+<p>With 100 calls that is ±9.8 percentage points; with 1,000 it is ±3.1. The case-study app's record view prints this band beside every hit rate, so a 54% on 80 calls, whose band runs from about 43% to 65%, cannot pass for skill. A formal test of p = 0.5 is the binomial test, or for large n the z-statistic (p̂ − 0.5)/√(0.25/n).</p>
+<h3>How much evidence an edge needs</h3>
+<p>Inverting (1) gives the number of independent calls needed for an edge of size d above 50% to clear the 95% band:</p>
+<p class="eq">n = (1.96 × 0.5 / d)²<span>(2)</span></p>
+<div class="wk"><p class="wkh">Worked example: proving a 53% hit rate</p><p>For a true hit rate of 53%, d = 0.03 and n = (0.98/0.03)² ≈ 1,067 independent calls just to put the band's lower edge at 50% for a typical sample. Because the observed rate scatters around the truth, a test of that size detects the edge only about half the time; for 80% power the requirement rises to about (2.8 × 0.5/0.03)² ≈ 2,180. Edges of the size real strategies have take thousands of independent observations to establish, and an edge of 51% takes tens of thousands.</p></div>
 <h3>Correlated calls: the effective sample size</h3>
-<p>Thirty BUYs on AAPL over one stretch aren't 30 bets. If AAPL rose, they all won together. With correlation ρ between calls, the effective number of independent observations is <code>n_eff = n / (1 + (n − 1)ρ)</code>. At 30 calls and ρ = 0.9 that comes to about 1.1. That's why the ticker record line given to the AI says the calls are "roughly ONE observation, not N independent wins," and puts that caveat inside the same sentence as the number so it can't be left out.</p>
-<p>The same problem appears across stocks. Fifty calls on the same day all ride the same market move. A whole month of the ledger can be closer to one big bet on what the market did that month.</p>
+<p>Thirty BUYs on AAPL over one stretch aren't 30 bets. If AAPL rose, they all won together. When each pair of n calls has outcome correlation ρ, the variance of their average is inflated by the factor 1 + (n − 1)ρ, known in survey statistics as the <b>design effect</b> (Kish, 1965). The record is worth only</p>
+<p class="eq">n<sub>eff</sub> = n / (1 + (n − 1)ρ)<span>(3)</span></p>
+<p>independent observations. At 30 calls and ρ = 0.9 that comes to about 1.1. That's why the ticker record line given to the AI says the calls are "roughly ONE observation, not N independent wins," and puts that caveat inside the same sentence as the number so it can't be left out. As n grows with ρ fixed, n<sub>eff</sub> approaches 1/ρ: no number of correlated calls is ever worth more than 1/ρ independent ones.</p>
+<h3>Correlation across stocks</h3>
+<p>The same problem appears across stocks. Fifty calls on the same day all ride the same market move. With a typical outcome correlation of 0.3 among large caps on a given day, (3) gives 50/(1 + 49 × 0.3) ≈ 3.2 effective observations per day, not 50. Reaching the 1,067 of the worked example would take roughly 330 trading days, well over a year, rather than the 21 days that counting raw calls would suggest. A whole month of the ledger can be closer to one big bet on what the market did that month. The remedy in professional evaluation is to measure performance relative to the market, removing the shared component, and to count independent periods rather than individual calls; even then, sector and style exposures leave residual correlation.</p>
 <h3>Base rates</h3>
-<p>"Right 48% of the time" sounds bad until you know a random pick was right 48% of the time. Always compare to the base rate, not to 50%.</p>`,
+<p>"Right 48% of the time" sounds bad until you know a random pick was right 48% of the time. Always compare with the base rate, not with 50%. In a rising market most BUY calls succeed regardless of skill, and a record full of BUYs in a bull market says more about the market than the caller. The appropriate benchmark is the hit rate of a naive rule over the same period and universe, such as always calling BUY, or a random selection with the same mix of calls. Tetlock's (2005) study of expert political forecasters found that many performed no better than simple base-rate rules, and that those with a single grand theory did worst.</p>
+<h3>Shrinking toward the prior</h3>
+<p>A small record should move beliefs only a little. Bayesian updating makes this precise. Start with a prior belief about the hit rate, expressed as a beta distribution equivalent to having seen a hits and b misses, and add the record's h hits and m misses. The posterior mean is</p>
+<p class="eq">E[p | data] = (a + h) / (a + b + h + m)<span>(4)</span></p>
+<p>a weighted average of the prior mean and the observed rate, with weight on the data rising as the record lengthens. With a skeptical prior equivalent to 200 calls at 50%, a record of 54 hits in 80 calls, 67.5%, moves the estimate only to (100 + 54)/(200 + 80) = 55%. This is the formal version of the lesson's caution, and it is how professional allocators read short track records: as weak evidence that pulls their prior a little, not as a measurement of skill.</p>`,
 code: [["server.js · the 95% band used in the record view", `const half = 1.96 * Math.sqrt(0.25 / n);   // ± in hit-rate units`]],
 quiz: [
- ["400 calls at a 55% hit rate. What's the 95% band?", ["About 50.1% to 59.9%: barely beats a coin flip", "54% to 56%", "45% to 65%"], 0, "1.96 × √(0.25/400) = 0.049."],
- ["30 calls on one stock with ρ = 0.9. Effective n?", ["About 1.1", "About 27", "30"], 0, "30 / (1 + 29 × 0.9) = 1.11."],
- ["Why is the backtest base rate under 50%?", ["Most single stocks trail the index, because a few big winners drive it", "Bad data", "Rounding"], 0, "Index returns are skewed toward a handful of mega-winners."]],
+ ["A caller has 100 independent calls with a 58% hit rate. Is that clearly better than 50% at 95% confidence?", ["Not quite: the band is about ±9.8 points", "Yes, comfortably", "It depends on the stocks"], 0, "58 − 9.8 = 48.2% is below 50%."],
+ ["Forty calls on the same stock have pairwise outcome correlation 0.5. About how many independent observations are they worth?", ["About 2", "40", "20"], 0, "40 / (1 + 39 × 0.5) ≈ 1.95."],
+ ["Why does a ledger adding 50 calls a day accumulate evidence slowly?", ["Calls on the same day share the market move, so they are highly correlated", "50 calls is too few", "Each call is too small"], 0, "The effective sample per day is a few, not fifty."],
+ ["In a bull market, 70% of a caller's BUYs went up. What else must you know?", ["How often a naive BUY of the same stocks would have gone up", "The caller's credentials", "Nothing; 70% is strong"], 0, "Compare with the base rate."]],
 ex: `<p>1. How many <i>independent</i> calls would you need to show a true 53% hit rate beats 50% at 95%? Solve <code>1.96 × √(0.25/n) = 0.03</code>.</p>
 <p>2. The ledger adds about 50 calls a day. Why does it take far longer than (your answer ÷ 50) trading days to reach that much evidence?</p>
-<details><summary>Hint</summary><p>Use the right side of the lab and think about what ρ is for 50 large caps on the same day.</p></details>`},
+<details><summary>Hint</summary><p>Use the right side of the lab and think about what ρ is for 50 large caps on the same day.</p></details>
+<p>3. Derive (3) by computing the variance of the average of n equally correlated variables with common variance σ².</p>
+<p>4. Using (4) with a prior of 100 hits and 100 misses, how many calls at an observed 55% are needed before the posterior mean reaches 54%?</p>`},
 
 { id: "l7", track: "Quant", title: "The luck test", lead: "The right question about a striking result is not whether it is large but how often chance alone would produce one as large. This lesson builds that comparison directly, by resampling the data to construct a null distribution, derives the p-value and its finite-sample correction, and then confronts the multiple-testing problem that arises the moment more than one question is asked of the same data.",
 body: `<h3>Null hypotheses and p-values</h3>
@@ -4057,29 +4085,51 @@ ex: `<p>1. Derive (3) from (2), counting the variance and covariance terms expli
 <p>3. Let X be standard normal and Y = X². Compute Cov(X, Y) directly and explain the result. Construct a second example in which ρ = 0 but P(Y &gt; 1 | X &gt; 1) = 1.</p>
 <p>4. Using (4), how many monthly observations are needed to estimate a correlation of 0.5 to within ±0.05 (one standard error)? How many years is that? What does it imply about trusting correlations estimated from a single business cycle?</p>`},
 
-{ id: "m3", track: "Math", title: "Linear algebra and PCA", lead: "A portfolio is a vector, risk is a matrix, and the matrix's eigenvectors reveal the hidden factors driving everything.",
+{ id: "m3", track: "Math", title: "Linear algebra and PCA", lead: "Principal component analysis finds the few directions in which a cloud of correlated data varies most, and in finance those directions are the market, the sectors and the shape of the yield curve. This lesson derives PCA as a variance-maximisation problem, computes it through the eigen-decomposition and the singular value decomposition, applies it to statistical factor models and statistical arbitrage, and lists the ways it misleads.",
 body: `<h3>Vectors and matrices in finance</h3>
-<p>Weights form a vector w. The covariance matrix Σ holds every pair's covariance. Portfolio variance is the single expression <b>wᵀΣw</b>, so with 500 stocks that's a 500×500 matrix. Linear algebra is the only sane way to work at that size.</p>
+<p>Stack the returns of N assets over T periods into a T × N matrix R, and subtract each column's mean. The sample covariance matrix is Σ = RᵀR/(T − 1), a symmetric N × N matrix whose diagonal holds variances and whose off-diagonal entries hold covariances. A portfolio with weights w has return Rw and variance wᵀΣw. For 500 stocks, Σ has 125,250 distinct entries, and the question PCA answers is whether that much structure can be summarised by a handful of numbers.</p>
 <h3>Eigenvectors and eigenvalues</h3>
-<p>An eigenvector v of a matrix A satisfies A·v = λ·v: the matrix only stretches it, by λ, without rotating it. For a covariance matrix, eigenvectors are uncorrelated directions of movement, and eigenvalues are how much variance each one carries.</p>
+<p>Because Σ is symmetric, the spectral theorem of the matrices lesson gives Σ = QΛQᵀ: an orthonormal set of eigenvectors q₁, …, q<sub>N</sub>, the columns of Q, and non-negative eigenvalues λ₁ ≥ λ₂ ≥ … ≥ λ<sub>N</sub> on the diagonal of Λ. Each eigenvector is a portfolio, and its eigenvalue is that portfolio's variance: q<sub>i</sub>ᵀΣq<sub>i</sub> = λ<sub>i</sub>. The eigenvector portfolios are uncorrelated with one another, and their variances add up to the total variance, the trace of Σ.</p>
 <h3>Principal component analysis</h3>
-<p>PCA sorts those directions by variance. In equities, PC1 is usually "everything up or down together," the market, and it alone carries a large share of the variance. Later components often look like sectors or styles. In bonds, the first three PCs famously match the <b>level, slope and curvature</b> of the yield curve.</p>
+<p>PCA asks: which unit-length portfolio w has the largest variance? Maximise wᵀΣw subject to wᵀw = 1. The Lagrangian condition of the partial derivatives lesson gives 2Σw = 2λw, so the optimum is an eigenvector, and its variance is the eigenvalue. The largest is λ₁, attained at q₁:</p>
+<p class="eq">max<sub>‖w‖=1</sub> wᵀΣw = λ₁,   attained at w = q₁<span>(1)</span></p>
+<p>The second principal component maximises variance among portfolios orthogonal to the first, and so on. The fraction of total variance explained by the first k components is</p>
+<p class="eq">(λ₁ + … + λ<sub>k</sub>) / (λ₁ + … + λ<sub>N</sub>)<span>(2)</span></p>
+<p>Numerically, PCA is computed from the <b>singular value decomposition</b> R = USVᵀ of the data matrix itself: the columns of V are the eigenvectors of Σ and the squared singular values divided by T − 1 are its eigenvalues. Working with R avoids forming Σ, which squares the condition number.</p>
+<div class="wk"><p class="wkh">Worked example: two assets</p><p>Two assets with equal volatility σ and correlation ρ have Σ = σ²[[1, ρ], [ρ, 1]]. Its eigenvalues are σ²(1 + ρ) and σ²(1 − ρ), with eigenvectors along (1, 1) and (1, −1). The first component, holding both equally, explains (1 + ρ)/2 of the variance. At ρ = 0.8 that is 90%: the second component, the spread between the two, carries only 10%. A pairs trader works entirely in that small second component.</p></div>
 <h3>Uses</h3>
-<ul><li>Risk models: describe 500 stocks with a handful of factors.</li>
-<li>Stat arb: trade what's left after removing the top PCs.</li>
-<li>Noise cleaning: small-eigenvalue directions in a sample covariance matrix are mostly estimation noise.</li></ul>`,
-code: [["PCA on a returns matrix", `import numpy as np
-X = returns - returns.mean()
-vals, vecs = np.linalg.eigh(np.cov(X.T))
-order = vals.argsort()[::-1]
-explained = vals[order] / vals.sum()   # share of variance per component
-pc1 = vecs[:, order[0]]                # the "market" direction`]],
+<p><b>Yield curves.</b> Applied to changes in Treasury yields across maturities, the first three components are level, slope and curvature, together explaining over 95% of the variation, as Litterman and Scheinkman (1991) found. Hedging against these three factors protects a bond book far better than matching duration alone.</p>
+<p><b>Statistical factor models.</b> For stocks, the first component is close to the market portfolio and typically explains a substantial fraction of daily variance; the next few often resemble sectors or styles. Connor and Korajczyk (1986) developed asymptotic PCA for large cross-sections, building factor models directly from returns instead of from named characteristics. A risk model that keeps k components and treats the remainder as idiosyncratic replaces N(N + 1)/2 parameters with about Nk.</p>
+<p><b>Statistical arbitrage.</b> Avellaneda and Lee (2010) regressed each stock's returns on the leading principal components and traded the mean-reverting residual, buying stocks that had fallen relative to their factor-implied value and selling those that had risen. The approach underlies much of the residual-reversal trading discussed in the strategies lessons, and its crowding contributed to the August 2007 quant quake.</p>
+<p><b>Dimension reduction.</b> When predictors are many and correlated, regressing on their first few components, rather than on all of them, avoids the instability of multicollinearity.</p>
+<h3>Where PCA misleads</h3>
+<ul><li><b>Noise.</b> With N assets and T observations, most sample eigenvalues lie inside the random-matrix noise band, so components beyond the first few are often estimation artifacts.</li>
+<li><b>Instability.</b> When two eigenvalues are close, their eigenvectors can rotate sharply between samples, so a component's meaning may change from one year to the next. Eigenvectors are also defined only up to sign.</li>
+<li><b>Scale.</b> PCA on covariances is dominated by the most volatile assets; PCA on correlations treats all equally. The choice changes the answer and should be deliberate.</li>
+<li><b>Linearity and stationarity.</b> PCA finds linear, constant structure. In crises correlations rise and the first component's share jumps, exactly when a model estimated in calm periods is relied on most.</li>
+<li><b>Variance is not return.</b> The highest-variance directions need not be the ones that earn premiums. Kozak, Nagel and Santosh (2018) argued that priced factors should nonetheless be found among the leading components, since a large premium on a low-variance direction would offer near-arbitrage, but the link is an argument, not a guarantee.</li></ul>`,
+code: [["PCA of returns through the SVD", `import numpy as np
+rng = np.random.default_rng(0)
+
+T, N = 1000, 50
+market = rng.normal(0, 0.01, (T, 1))
+R = 0.8 * market + rng.normal(0, 0.01, (T, N))     # one common factor plus noise
+R -= R.mean(axis=0)
+
+U, S, Vt = np.linalg.svd(R, full_matrices=False)
+lam = S**2 / (T - 1)                                # eigenvalues of the covariance matrix
+explained = lam / lam.sum()
+explained[:3]                                       # PC1 dominates
+np.corrcoef(R @ Vt[0], market[:, 0])[0, 1]          # ±1 up to sign: PC1 is the market`]],
 quiz: [
- ["Portfolio variance in matrix form?", ["wᵀΣw", "Σw", "w·w"], 0, "A quadratic form."],
- ["In stock returns, the first principal component usually represents…", ["The overall market", "A single stock", "Interest rates"], 0, "Everything moving together dominates."],
- ["Two stocks with ρ = 0 and equal vol. PC1 explains…", ["50% of the variance", "100%", "0%"], 0, "No shared direction, so the variance splits evenly."]],
+ ["Two equally volatile assets have correlation 0.6. What share of variance does the first principal component explain?", ["80%", "60%", "36%"], 0, "(1 + ρ)/2 = 0.8."],
+ ["Why does maximising wᵀΣw subject to ‖w‖ = 1 give an eigenvector?", ["The Lagrange condition is Σw = λw", "Because Σ is diagonal", "Because w must be positive"], 0, "The constrained optimum satisfies the eigenvalue equation."],
+ ["Avellaneda and Lee used PCA to…", ["Trade the mean-reverting residual after removing leading components", "Forecast the market factor", "Price options"], 0, "Statistical arbitrage on factor residuals."],
+ ["Why should components far down the list be treated with suspicion?", ["Most sample eigenvalues are indistinguishable from noise", "They always have negative variance", "They are not orthogonal"], 0, "Random-matrix theory sets the noise band."]],
 ex: `<p>1. In the lab, find the correlation where PC1 explains 90% of the variance (vol ratio 1). Show it's (1 + ρ)/2.</p>
-<p>2. Watch MIT 18.06 Lecture 21 (eigenvalues and eigenvectors) and redo this lab's 2×2 math by hand.</p>`},
+<p>2. Watch MIT 18.06 Lecture 21 (eigenvalues and eigenvectors) and redo this lab's 2×2 math by hand.</p>
+<p>3. Derive (1) with a Lagrange multiplier, and show that the multiplier equals the variance of the optimal portfolio.</p>
+<p>4. Explain why PCA on the covariance matrix of a bond portfolio and an equity portfolio would mostly describe the equities, and what changes if correlations are used instead.</p>`},
 
 { id: "m4", track: "Math", title: "Regression", lead: "Linear regression is the workhorse of empirical finance: it measures betas, tests for alpha, and evaluates predictors. This lesson derives least squares, explains what each number in the output means and how precisely it is estimated, and catalogues the ways financial data violates the assumptions, with the standard remedy for each.",
 body: `<h3>Ordinary least squares</h3>
@@ -4131,26 +4181,56 @@ ex: `<p>1. Derive (1) by setting the partial derivatives of the sum of squared r
 <p>4. Turn on the outlier with 24 months, then with 240. Explain the difference using the formula for β̂ in terms of sums.</p>
 <p>5. Simulate two independent random walks of 500 steps and regress one on the other, recording R² and the t-statistic. Repeat 1,000 times. How often is |t| &gt; 2? Repeat with their differences and compare.</p>`},
 
-{ id: "m5", track: "Math", title: "Time series", lead: "Financial data comes in order, and the order matters. Most statistics assume it doesn't.",
+{ id: "m5", track: "Math", title: "Time series", lead: "Financial data arrive in order, and the order carries information that ordinary statistics ignores. This lesson defines stationarity and autocorrelation, derives the properties of the AR(1) model and its half-life, explains why unit-root tests have little power, shows how regressions between trending series produce nonsense, and introduces cointegration and volatility models, the two time-series ideas that earned Nobel Prizes.",
 body: `<h3>Stationarity</h3>
-<p>A series is <b>stationary</b> if its mean and variance don't drift over time. Prices aren't stationary (they wander); returns roughly are. Most statistical tools need stationary inputs, which is why quants work with returns, spreads and z-scores rather than raw prices.</p>
+<p>A time series is <b>weakly stationary</b> if its mean and variance are constant over time and the covariance between observations depends only on how far apart they are, not on when. Stationarity is what makes the past informative about the future: a sample average estimates something stable only if there is something stable to estimate. Prices are not stationary, since they wander without a fixed level, but returns approximately are, which is why financial statistics are computed on returns. Some series are stationary only after removing a trend or a seasonal pattern, and some, such as volatility, are stationary yet highly persistent.</p>
 <h3>Autocorrelation</h3>
-<p>Correlation of a series with its own past. Positive autocorrelation means trends persist; negative means moves reverse. Daily stock returns have very little; volatility has a lot (Volatility modelling).</p>
+<p>The <b>autocorrelation</b> at lag k is the correlation between a series and itself k periods earlier,</p>
+<p class="eq">ρ<sub>k</sub> = Cov(x<sub>t</sub>, x<sub>t−k</sub>) / Var(x<sub>t</sub>)<span>(1)</span></p>
+<p>Plotted against k, it forms the autocorrelation function. Daily stock index returns have autocorrelations close to zero at every lag, as weak-form efficiency implies, but their squares and absolute values have positive autocorrelations that decay slowly over weeks: large moves follow large moves. That <b>volatility clustering</b> means returns are uncorrelated but not independent. For white noise, sample autocorrelations have standard error about 1/√T, and the Ljung-Box statistic tests many lags jointly.</p>
 <h3>AR(1) and random walks</h3>
-<p>x<sub>t</sub> = φ·x<sub>t−1</sub> + ε. If |φ| &lt; 1 it mean-reverts with half-life ln(0.5)/ln(φ). If φ = 1 it's a random walk, a "unit root," and shocks never fade.</p>
+<p>The first-order autoregressive model sets each value to a fraction of the previous one plus a shock:</p>
+<p class="eq">x<sub>t</sub> = φ x<sub>t−1</sub> + ε<sub>t</sub>,   ε<sub>t</sub> independent with variance σ²<span>(2)</span></p>
+<p>If |φ| &lt; 1 the process is stationary, with variance σ²/(1 − φ²) and autocorrelations ρ<sub>k</sub> = φ<sup>k</sup>. It is the discrete form of the mean-reverting Ornstein-Uhlenbeck process, and the expected deviation halves after ln(0.5)/ln(φ) periods. If φ = 1, the process is a <b>random walk</b>: shocks never decay, the variance grows linearly with time, and there is no level to revert to. The difference between φ = 0.98 and φ = 1 is small in any short sample and enormous in its implications.</p>
+<div class="wk"><p class="wkh">Worked example: a spread's half-life</p><p>Regressing a pairs spread on its own previous value gives φ̂ = 0.95 on daily data. The half-life is ln 0.5/ln 0.95 ≈ 13.5 days, so a position opened at a two-standard-deviation gap expects to be at one standard deviation in about two and a half weeks. If the true φ were 0.99, the half-life would be 69 days; at 1, infinite. Since φ̂ itself is uncertain, so is the half-life, and the uncertainty is lopsided: estimates near 1 imply half-lives anywhere from months to never.</p></div>
 <h3>Testing for a unit root</h3>
-<p>The (augmented) Dickey-Fuller test regresses Δx on x<sub>t−1</sub>. Its t-stat has a non-standard distribution, so the 5% bar is about −2.86, not −1.96. Telling a slowly reverting series from a random walk takes a <i>lot</i> of data; at φ = 0.98 the test often can't.</p>
+<p>Testing φ = 1 is harder than it looks. Subtracting x<sub>t−1</sub> from both sides of (2) gives Δx<sub>t</sub> = (φ − 1)x<sub>t−1</sub> + ε<sub>t</sub>, and the <b>Dickey-Fuller</b> test examines whether the coefficient on x<sub>t−1</sub> is zero. Under the null of a random walk, its t-statistic does not follow the usual distribution: Dickey and Fuller (1979) tabulated critical values, about −2.86 at 5% with a constant, rather than −1.65. The augmented version adds lagged differences to absorb autocorrelation. The test's weakness is power. With a few hundred observations, it frequently fails to reject a random walk when the truth is φ = 0.97, a series that does mean-revert, slowly. Failing to reject a unit root is not evidence of one.</p>
 <h3>Spurious regression</h3>
-<p>Regress one random walk on another independent one and you'll "find" a significant relationship most of the time (Granger and Newbold, 1974). The fix: use differences or returns, or test for <b>cointegration</b> (Pairs trading lesson).</p>`,
-code: [["ADF test and ACF", `from statsmodels.tsa.stattools import adfuller, acf
-adfuller(spread)[0:2]     # (t-stat, p-value); t < -2.86 → reject unit root
-acf(returns, nlags=20)    # autocorrelations`]],
+<p>Regress one random walk on another, completely independent one, and the t-statistic on the slope will usually be "significant", often wildly so, with a high R². Granger and Newbold (1974) demonstrated this by simulation and Phillips (1986) proved why: with non-stationary series, the usual t-statistic does not converge to a distribution at all but grows with the sample size. Two trending series will appear related whether or not they are. The lab shows how often. The remedy is to regress changes on changes, or to test explicitly whether the series are cointegrated.</p>
+<h3>Cointegration</h3>
+<p>Two non-stationary series are <b>cointegrated</b> if some linear combination of them is stationary: each wanders, but they wander together, like a drunk and her dog on a leash. Engle and Granger (1987) formalised the idea and proposed a test: regress one series on the other and apply a unit-root test, with adjusted critical values, to the residual. A cointegrated pair has an <b>error-correction</b> representation, in which deviations from the long-run relationship predict future changes. This is the statistical foundation of pairs trading, and it earned Granger a share of the 2003 Nobel Prize. The practical caution is that cointegration estimated over one period often breaks in the next, when the economic link between the two firms changes.</p>
+<h3>Volatility models</h3>
+<p>Engle (1982) shared the same Nobel Prize for modelling volatility clustering directly. In his ARCH model, and in Bollerslev's (1986) GARCH(1,1) generalisation, today's variance depends on yesterday's squared shock and yesterday's variance:</p>
+<p class="eq">σ<sub>t</sub>² = ω + α ε<sub>t−1</sub>² + β σ<sub>t−1</sub>²<span>(3)</span></p>
+<p>Fitted to daily equity returns, α + β is typically around 0.98 to 0.99: volatility shocks decay with a half-life of a month or more. GARCH forecasts are the basis of many risk systems, and the persistence it measures is why volatility targeting works: tomorrow's risk is predictable even though tomorrow's return is not.</p>`,
+code: [["AR(1) half-life, Dickey-Fuller and spurious regression", `import numpy as np
+from statsmodels.tsa.stattools import adfuller
+import statsmodels.api as sm
+rng = np.random.default_rng(0)
+
+def ar1(phi, n=400):
+    x = np.zeros(n)
+    for t in range(1, n):
+        x[t] = phi * x[t-1] + rng.standard_normal()
+    return x
+
+np.log(0.5) / np.log(0.95)                           # half-life ≈ 13.5
+[adfuller(ar1(0.97))[1] for _ in range(5)]           # p-values: often fail to reject
+
+hits = 0
+for _ in range(500):
+    y, x = rng.standard_normal(400).cumsum(), rng.standard_normal(400).cumsum()
+    hits += abs(sm.OLS(y, sm.add_constant(x)).fit().tvalues[1]) > 1.96
+hits / 500                                           # far above 5%`]],
 quiz: [
- ["AR(1) with φ = 0.9. Half-life of a shock?", ["About 6.6 periods", "0.9 periods", "10 periods"], 0, "ln 0.5 / ln 0.9."],
- ["Why work with returns instead of prices?", ["Returns are roughly stationary; prices aren't", "Returns are larger", "Prices are secret"], 0, "Most stats need stationarity."],
- ["Two independent random walks regressed on each other usually show…", ["A 'significant' fake relationship", "No relationship", "Perfect negative correlation"], 0, "Spurious regression."]],
+ ["An AR(1) has φ = 0.9. What is its autocorrelation at lag 3?", ["0.729", "0.9", "0.27"], 0, "ρ_k = φ^k."],
+ ["Daily returns show near-zero autocorrelation, but absolute returns are positively autocorrelated. This means…", ["Returns are uncorrelated but not independent: volatility clusters", "Returns are predictable", "The data are non-stationary"], 0, "Large moves follow large moves, in either direction."],
+ ["Regressing one independent random walk on another usually gives…", ["A spuriously significant slope", "A slope near zero with a small t-statistic", "An error"], 0, "Granger and Newbold (1974); Phillips (1986)."],
+ ["Two price series are cointegrated. What does that mean?", ["Some combination of them is stationary", "They have correlation 1", "Each is stationary"], 0, "They wander, but together."]],
 ex: `<p>1. In the lab, find the smallest φ at which Dickey-Fuller usually fails to reject a random walk with 400 points. Re-roll several times.</p>
-<p>2. Run the spurious-regression test. What percent were "significant"? Explain in two sentences why that happens.</p>`},
+<p>2. Run the spurious-regression test. What percent were "significant"? Explain in two sentences why that happens.</p>
+<p>3. Derive the variance σ²/(1 − φ²) of a stationary AR(1) by taking the variance of both sides of (2).</p>
+<p>4. In GARCH(1,1), derive the long-run variance ω/(1 − α − β). What happens as α + β approaches 1?</p>`},
 
 { id: "m6", track: "Math", title: "Volatility modelling", lead: "Returns are nearly unpredictable, but their magnitude is not. This lesson documents volatility clustering, develops the EWMA and GARCH models that forecast it, introduces realised and implied volatility, and explains the variance risk premium and volatility targeting, the two places where forecasting risk turns directly into returns.",
 body: `<h3>Volatility clustering</h3>
@@ -4713,27 +4793,59 @@ ex: `<p>1. Apply Itô's lemma to V(S, t), form the hedged portfolio Π = V − �
 <p>4. Verify that the call formula (3) satisfies the boundary condition C → max(S − K, 0) as T → 0, by examining d₁ and d₂ in the cases S &gt; K and S &lt; K.</p>
 <p>5. A trader buys a one-month at-the-money option at 20% implied volatility and delta-hedges daily. Realised volatility over the month turns out to be 25%. Using the formula for hedged profit, explain whether the trader made money, and why discrete hedging makes the outcome uncertain even if the volatility forecast was right.</p>`},
 
-{ id: "m15", track: "Derivatives", title: "Stochastic processes and Monte Carlo", lead: "When there's no formula, simulate thousands of futures and average them. That's how most of finance is actually priced.",
+{ id: "m15", track: "Derivatives", title: "Stochastic processes and Monte Carlo", lead: "When an option's payoff depends on a path, on several assets, or on an early-exercise decision, formulas run out and simulation takes over. This lesson solves geometric Brownian motion with Itô's lemma, explains why simulations for pricing use the risk-free rate rather than the expected return, derives the error of Monte Carlo estimates, and develops the variance-reduction techniques and extensions that make simulation practical.",
 body: `<h3>Geometric Brownian motion</h3>
-<p>The standard stock model: dS = μS dt + σS dW, where dW is a random Brownian kick. The log of the price does a random walk with drift (μ − σ²/2); the −σ²/2 is volatility drag again. Exact solution: S_T = S₀·exp((μ − σ²/2)T + σ√T·Z).</p>
+<p>The standard model for a stock price is <b>geometric Brownian motion</b>,</p>
+<p class="eq">dS = μS dt + σS dW<span>(1)</span></p>
+<p>in which the price grows at expected rate μ and its percentage changes have volatility σ. Proportional shocks keep the price positive and make the size of moves scale with the price, both reasonable features. Samuelson (1965) proposed it to replace Bachelier's arithmetic model, which allowed negative prices. Its known failures, constant volatility and no jumps, are discussed in the Black-Scholes lesson.</p>
 <h3>Itô's lemma, in one sentence</h3>
-<p>Because random moves scale like √dt, (dW)² behaves like dt rather than vanishing, so a second-order Taylor term survives. That extra term is why ln S drifts at μ − σ²/2 instead of μ.</p>
+<p>For a smooth function f(S, t) of a process satisfying (1), the change df has an extra term that ordinary calculus lacks, because (dW)² behaves like dt:</p>
+<p class="eq">df = (∂f/∂t + μS ∂f/∂S + ½σ²S² ∂²f/∂S²) dt + σS ∂f/∂S dW<span>(2)</span></p>
+<p>Applying it to f = ln S, with ∂f/∂S = 1/S and ∂²f/∂S² = −1/S², gives d(ln S) = (μ − σ²/2)dt + σ dW. The right side has constant coefficients, so it integrates directly:</p>
+<p class="eq">S<sub>T</sub> = S₀ exp[(μ − σ²/2)T + σ√T Z],   Z ~ N(0, 1)<span>(3)</span></p>
+<p>The −σ²/2 is the volatility drag of the Taylor series lesson in continuous time: the median price grows at μ − σ²/2 while the mean grows at μ. Equation (3) also means that a simulation of the terminal price needs only one normal draw, with no time-stepping, whenever the payoff depends on S<sub>T</sub> alone.</p>
 <h3>Risk-neutral pricing</h3>
-<p>To price a derivative, simulate with the drift set to the risk-free rate r (not the real-world μ), average the payoffs and discount. That's Black-Scholes' hedging argument in simulation form. The lab shows μ changing the paths but not the price.</p>
+<p>The Black-Scholes argument showed that an option can be replicated by trading the stock and a bond, so its price cannot depend on μ. The general statement, due to Harrison and Kreps (1979) and Harrison and Pliska (1981), is that in a market without arbitrage there exists a <b>risk-neutral measure</b> under which every asset's expected return is the risk-free rate r, and every price is a discounted expectation:</p>
+<p class="eq">V₀ = e<sup>−rT</sup> E<sup>Q</sup>[payoff]<span>(4)</span></p>
+<p>Under Q the stock follows (1) with μ replaced by r; Girsanov's theorem supplies the change of measure that shifts the drift without changing the volatility. To price by simulation, therefore, generate paths with drift r, average the payoffs and discount. Using the real-world μ is a common error that gives the wrong price; real-world simulations belong to risk management and planning, not to pricing.</p>
 <h3>Monte Carlo</h3>
-<ul><li>Error shrinks like 1/√N: 100× more simulations for 10× more accuracy.</li>
-<li>Variance-reduction tricks (antithetic variates, control variates) make it far cheaper.</li>
-<li>It handles anything: path-dependent options, many assets, risk scenarios.</li></ul>
-<p><b>Binomial trees</b> are the other classic method: up/down steps with risk-neutral probabilities, worked backward from expiry. They're also great for American options, which can be exercised early.</p>`,
-code: [["Monte Carlo call price", `Z = np.random.randn(1_000_000)
-ST = S0 * np.exp((r - sigma**2/2)*T + sigma*np.sqrt(T)*Z)
-price = np.exp(-r*T) * np.maximum(ST - K, 0).mean()`]],
+<p>The <b>Monte Carlo</b> estimate of (4) is the average of N simulated discounted payoffs. By the law of large numbers it converges to the true price, and by the central limit theorem its error is approximately normal with standard deviation</p>
+<p class="eq">SE = s / √N<span>(5)</span></p>
+<p>where s is the standard deviation of the discounted payoff. Halving the error requires four times as many simulations, but the rate does not depend on the number of assets or time steps, which is why Monte Carlo dominates for high-dimensional problems. Boyle (1977) introduced the method to option pricing.</p>
+<div class="wk"><p class="wkh">Worked example: how many paths?</p><p>For an at-the-money one-year call with S = K = 100, σ = 20% and r = 5%, the Black-Scholes price is 10.45 and the discounted payoff has standard deviation about 14.7. To be within $0.01 with 95% confidence requires 1.96 × 14.7/√N ≤ 0.01, or N ≈ 8.3 million paths. With 10,000 paths the 95% error band is about ±0.29. Brute force converges slowly, which is what variance reduction is for.</p></div>
+<h3>Variance reduction</h3>
+<ul><li><b>Antithetic variates.</b> For each draw Z, also use −Z. The pair's average has lower variance when the payoff is monotone in Z; for the call above, it roughly halves the variance for the same number of payoff evaluations.</li>
+<li><b>Control variates.</b> Simulate alongside the target a related quantity whose exact value is known, such as the stock price itself, whose discounted mean is S₀, or a geometric-average Asian option, which has a closed form. Correct the estimate by the control's observed error times an optimal coefficient. Highly correlated controls can cut variance by factors of ten to a hundred.</li>
+<li><b>Importance sampling.</b> Shift the sampling distribution toward the region that matters, such as deep out-of-the-money payoffs or rare default events, and reweight by the likelihood ratio.</li>
+<li><b>Quasi-Monte Carlo.</b> Replace random draws with low-discrepancy sequences such as Sobol points, which fill space more evenly and can improve the convergence rate toward 1/N for smooth problems.</li></ul>
+<h3>Paths and early exercise</h3>
+<p>For path-dependent payoffs, such as Asian options on an average price or barrier options that knock out at a level, the simulation steps through time, and discretisation adds a bias that shrinks with the step size; barrier options are especially sensitive, because a discretely monitored path can cross and return between steps. American options are harder, because the holder's exercise decision depends on the option's continuation value, itself an expectation. Longstaff and Schwartz (2001) solved this by regressing realised future payoffs on functions of the current price across simulated paths, estimating the continuation value at each date and working backward. Their least-squares Monte Carlo method is the industry standard for early-exercise features in high dimensions.</p>`,
+code: [["Risk-neutral Monte Carlo with antithetic and control variates", `import numpy as np
+rng = np.random.default_rng(0)
+S0, K, r, sig, T, N = 100, 100, 0.05, 0.2, 1.0, 100_000
+
+Z = rng.standard_normal(N)
+ST = S0 * np.exp((r - sig**2 / 2) * T + sig * np.sqrt(T) * Z)      # (3) with μ = r
+pay = np.exp(-r * T) * np.maximum(ST - K, 0)
+pay.mean(), pay.std() / np.sqrt(N)                                  # ≈ 10.45 ± 0.05
+
+ST2 = S0 * np.exp((r - sig**2 / 2) * T - sig * np.sqrt(T) * Z)     # antithetic
+anti = (pay + np.exp(-r * T) * np.maximum(ST2 - K, 0)) / 2
+anti.mean(), anti.std() / np.sqrt(N)
+
+ctrl = np.exp(-r * T) * ST                                          # known mean: S0
+b = np.cov(pay, ctrl)[0, 1] / ctrl.var()
+cv = pay - b * (ctrl - S0)
+cv.mean(), cv.std() / np.sqrt(N)                                    # much smaller error`]],
 quiz: [
- ["Monte Carlo error with 10,000 paths is 0.04. With 1,000,000 paths?", ["About 0.004", "About 0.0004", "About 0.04"], 0, "100× the paths, √100 = 10× less error."],
- ["When pricing, the simulated drift should be…", ["The risk-free rate", "The stock's expected return", "Zero always"], 0, "Risk-neutral measure."],
- ["GBM's log price drifts at…", ["μ − σ²/2", "μ", "σ²/2"], 0, "Itô correction."]],
+ ["Why do pricing simulations use the risk-free rate r as the drift instead of μ?", ["Prices are expectations under the risk-neutral measure, where every asset earns r", "μ is unknown", "r is always larger than μ"], 0, "The hedging argument removes μ from the price."],
+ ["Applying Itô's lemma to ln S under GBM gives a drift of…", ["μ − σ²/2", "μ", "μ + σ²/2"], 0, "The second-order term contributes −σ²/2."],
+ ["To cut a Monte Carlo error in half, the number of paths must…", ["Quadruple", "Double", "Rise by a factor of √2"], 0, "SE = s/√N."],
+ ["What problem does the Longstaff-Schwartz method solve?", ["Estimating continuation values to price early exercise", "Generating random numbers", "Computing implied volatility"], 0, "Least-squares regression across simulated paths."]],
 ex: `<p>1. In the lab, change μ from −20% to +30%. Does the option price move? Explain why, using the hedging argument.</p>
-<p>2. Find the number of simulations needed to get within $0.01 of Black-Scholes reliably.</p>`},
+<p>2. Find the number of simulations needed to get within $0.01 of Black-Scholes reliably. Then estimate how many you would need with antithetic variates.</p>
+<p>3. Use Itô's lemma to derive (3), and show that E[S<sub>T</sub>] = S₀e<sup>μT</sup> using the moment-generating function of the normal.</p>
+<p>4. Explain why a discretely monitored barrier option simulated with daily steps is priced differently from one monitored continuously, and in which direction the error goes for a down-and-out call.</p>`},
 
 { id: "m20", track: "Strategies", title: "Trend vs mean reversion", lead: "Most systematic trading strategies bet either that recent price moves will continue or that they will reverse. This lesson connects both bets to the autocorrelation of returns, reviews the evidence on which prevails at which horizon, examines the explanations offered for each, and studies momentum's characteristic failure, the momentum crash.",
 body: `<h3>The two families</h3>
@@ -4969,32 +5081,49 @@ ex: `<p>1. In the lab, find the leverage that maximises median return and the le
 <p>3. Write one paragraph setting out the risk limits you would have imposed on LTCM in 1997, using the five principles of good risk management, and say which one would have mattered most.</p>
 <p>4. Archegos's lenders each knew their own exposure but not the others'. Explain, as a game between banks, why the first bank to sell lost least, and what information-sharing rule would have changed the outcome.</p>`},
 
-{ id: "ml1", track: "ML", title: "Classification and logistic regression", lead: "Predicting up or down, default or not, fill or no fill: classification. Logistic regression is the baseline every fancier model must beat.",
+{ id: "ml1", track: "ML", title: "Classification and logistic regression", lead: "Many questions in finance have yes-or-no answers: will this stock beat the market, will this borrower default, is this order informed? Logistic regression is the standard first model for them, and its lessons carry over to every more complex classifier. This lesson derives the model from log-odds, fits it by maximum likelihood, interprets its coefficients, and develops the honest evaluation, against base rates and with time-respecting validation, that separates a real signal from an overfit one.",
 body: `<h3>From regression to probabilities</h3>
-<p>Linear regression predicts a number. For a yes/no outcome you want a probability between 0 and 1. Logistic regression takes the familiar linear score z = w₀ + w₁x₁ + w₂x₂ and squashes it with the sigmoid: p = 1 / (1 + e^(−z)).</p>
+<p>A linear regression of a 0-or-1 outcome on features produces predictions that can fall below zero or above one, which cannot be probabilities. Logistic regression instead models the <b>log-odds</b> as linear in the features. With p the probability that y = 1,</p>
+<p class="eq">ln(p / (1 − p)) = z = β₀ + β₁x₁ + … + β<sub>k</sub>x<sub>k</sub>,   p = 1 / (1 + e<sup>−z</sup>)<span>(1)</span></p>
+<p>The <b>sigmoid</b> function on the right maps any real number into (0, 1), equals one half at z = 0, and is steepest there. The decision boundary, where p = 0.5, is the set of feature values with z = 0: a straight line in two dimensions and a flat hyperplane in more. Logistic regression is therefore a <b>linear classifier</b> with calibrated probabilities attached.</p>
 <h3>Reading the coefficients</h3>
-<p>The score z is the <b>log-odds</b>: ln(p / (1 − p)). A coefficient of 0.5 on a feature means one unit more multiplies the odds by e^0.5 ≈ 1.65. That's interpretable, and in finance it matters a lot that you can explain your model.</p>
+<p>Because the model is linear in log-odds, each coefficient is the change in log-odds per unit change in its feature, holding the others fixed. Exponentiating gives an <b>odds ratio</b>: e<sup>β</sup> is the factor by which the odds multiply.</p>
+<div class="wk"><p class="wkh">Worked example: interpreting a coefficient</p><p>A model predicting whether a stock outperforms next month has a coefficient of −0.2 on past-month return, measured in standard deviations. A stock one standard deviation above average last month has its odds of outperforming multiplied by e<sup>−0.2</sup> ≈ 0.82, an 18% reduction: the short-term reversal effect. If its baseline probability were 50%, odds of 1 become 0.82, and the probability falls to 0.82/1.82 ≈ 45%. The effect on probability depends on the starting point, while the effect on odds is constant, which is why log-odds are the natural scale.</p></div>
 <h3>Training</h3>
-<p>There's no closed-form answer, so the model minimizes <b>log-loss</b> (cross-entropy) with gradient descent, the same procedure as the Partial derivatives lesson, which the lab runs live. Log-loss punishes confident wrong answers heavily, which is what you want for probabilities.</p>
+<p>The coefficients are chosen by maximum likelihood. Each observation contributes p<sub>i</sub> if y<sub>i</sub> = 1 and 1 − p<sub>i</sub> if y<sub>i</sub> = 0, so maximising the log-likelihood is equivalent to minimising the <b>log-loss</b>, or cross-entropy,</p>
+<p class="eq">L(β) = −(1/n) ∑ [y<sub>i</sub> ln p<sub>i</sub> + (1 − y<sub>i</sub>) ln(1 − p<sub>i</sub>)]<span>(2)</span></p>
+<p>Its gradient has a strikingly simple form, ∇L = (1/n)Xᵀ(p − y): prediction error weighted by the features, exactly as in least squares. The loss is <b>convex</b>, so gradient descent or Newton's method reaches the unique global minimum. Two complications arise. If the classes can be separated perfectly, the coefficients grow without bound. And with many features, the model overfits. Both are handled by <b>regularisation</b>, adding a penalty λ‖β‖² (ridge) or λ‖β‖₁ (lasso) to the loss; the lasso also sets many coefficients exactly to zero, selecting features.</p>
 <h3>Judging a classifier honestly</h3>
-<ul><li><b>Accuracy misleads</b> when classes are imbalanced: predicting "no default" for everyone is 98% accurate and useless.</li>
-<li><b>Precision and recall:</b> of the positives you flagged, how many were right; of the true positives, how many you caught.</li>
-<li><b>Calibration:</b> when the model says 70%, does it happen 70% of the time?</li>
-<li><b>In trading, accuracy isn't profit.</b> 52% right with winners bigger than losers can be great; 60% right with rare huge losses can be ruinous. Evaluate the P&amp;L after costs, not the hit rate.</li></ul>
+<p><b>Compare with the base rate.</b> US stock market returns have been positive in roughly 60% of months over the last century, so a model that always predicts "up" is right about 60% of the time. A classifier with 61% accuracy has learned almost nothing. Accuracy is only meaningful relative to the majority-class benchmark.</p>
+<p><b>Use proper scores.</b> Accuracy ignores confidence: predicting 51% and 99% count the same when right. Log-loss and the Brier score, the mean squared error of the probabilities, reward predictions that are both correct and well calibrated, and are the right objectives when probabilities feed position sizes. The <b>ROC curve</b> plots true-positive against false-positive rates across thresholds, and its area, the AUC, is the probability that a random positive is ranked above a random negative; 0.5 means no skill.</p>
+<p><b>Respect time.</b> Ordinary k-fold cross-validation shuffles observations, letting the model train on the future and test on the past. With financial data, whose features and labels often overlap in time, this leaks information and inflates results. Validation must be walk-forward, training only on data before each test period, and López de Prado (2018) recommends purging training observations whose labels overlap the test window and adding an embargo after it.</p>
+<p><b>Expect small numbers.</b> In the cross-section of stock returns, a good model may achieve accuracy only a percentage point or two above the base rate. Gu, Kelly and Xiu (2020) found monthly out-of-sample R² values below 1% even for their best machine-learning models, yet economically large portfolio returns, because small edges applied across thousands of stocks add up.</p>
 <h3>Why start here</h3>
-<p>With noisy financial data, regularized logistic regression is often within a hair of a neural network, and it's far easier to debug and to trust. Always fit it first as the baseline.</p>`,
-code: [["scikit-learn baseline", `from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import log_loss
-m = LogisticRegression(C=1.0).fit(X_train, y_train)
-p = m.predict_proba(X_test)[:, 1]
-log_loss(y_test, p), (p.round() == y_test).mean()`]],
+<p>More flexible classifiers, such as gradient-boosted trees and neural networks, can capture interactions and nonlinearities that logistic regression cannot. They also overfit more easily, and in financial data, where the signal is weak and the noise is strong, a well-regularised linear model is often competitive. Logistic regression is the baseline any complex model must beat out of sample, its coefficients can be read and checked against economic sense, and its failures are easy to diagnose. A sophisticated model that cannot beat it on honest, time-respecting validation is not adding signal.</p>`,
+code: [["Logistic regression against the base rate, with walk-forward validation", `import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import log_loss, roc_auc_score
+rng = np.random.default_rng(0)
+
+n = 1200
+x = rng.standard_normal((n, 1))
+y = (rng.random(n) < 1 / (1 + np.exp(-(0.4 - 0.2 * x[:, 0])))).astype(int)
+
+train, test = slice(0, 900), slice(900, None)          # walk-forward: past → future
+m = LogisticRegression(C=1.0).fit(x[train], y[train])
+p = m.predict_proba(x[test])[:, 1]
+acc = ((p > 0.5) == y[test]).mean()
+base = max(y[test].mean(), 1 - y[test].mean())
+acc, base, roc_auc_score(y[test], p), np.exp(m.coef_[0, 0])   # odds ratio per unit x`]],
 quiz: [
- ["Logistic regression's linear score z is the…", ["Log-odds of the positive class", "Probability itself", "Error"], 0, "p = sigmoid(z)."],
- ["99% of loans don't default. A model that always says \"no default\" has accuracy…", ["99%, and is useless", "50%", "1%"], 0, "Accuracy alone misleads."],
- ["Log-loss of a coin-flip model (p = 0.5 always)?", ["About 0.693", "0", "1"], 0, "−ln 0.5."]],
+ ["A logistic coefficient is 0.7. A one-unit rise in the feature multiplies the odds by about…", ["2.0", "0.7", "1.07"], 0, "e^0.7 ≈ 2.01."],
+ ["Months are 'up' 60% of the time. A classifier is 61% accurate. What should you conclude?", ["It has barely beaten always guessing 'up'", "It is a strong model", "It is overfit"], 0, "Accuracy must be compared with the base rate."],
+ ["Why is shuffled k-fold cross-validation dangerous for financial prediction?", ["It trains on future data and leaks overlapping information", "It uses too little data", "It cannot handle classification"], 0, "Validation must respect time order."],
+ ["Why is log-loss preferred to accuracy when probabilities set position sizes?", ["It rewards calibrated confidence, not just correct side", "It is always lower", "It ignores wrong predictions"], 0, "A proper scoring rule penalises overconfidence."]],
 ex: `<p>1. In the lab, set separation to 0.3 and train 200 steps. What accuracy do you get, and what does log-loss tell you that accuracy doesn't?</p>
 <p>2. A coefficient on "past-month return" is −0.2. Interpret it in odds terms.</p>
-<p>3. In Python, fit LogisticRegression to predict whether next month's market return is positive from this month's. Compare with always guessing "up."</p>`},
+<p>3. In Python, fit LogisticRegression to predict whether next month's market return is positive from this month's. Compare with always guessing "up," using walk-forward validation.</p>
+<p>4. Derive the gradient ∇L = (1/n)Xᵀ(p − y) of (2), using the fact that the sigmoid's derivative is p(1 − p).</p>`},
 
 { id: "ml2", track: "ML", title: "Regularization, trees and ensembles", lead: "Every predictive model negotiates a trade-off between bias and variance. This lesson derives that decomposition, shows how ridge and lasso penalties control it in linear models, builds decision trees and explains why averaging many of them works, and closes with what the largest academic study of machine learning in asset pricing actually found.",
 body: `<h3>Bias and variance</h3>
@@ -5300,11 +5429,11 @@ const KEY = {
   g00: ["Testing yourself beats rereading for anything you want to remember longer than a few days.", "Spread reviews over growing gaps; crammed material fades within days.", "Guess before you learn, and explain why things are true in your own words."],
   g0: ["Quantitative finance has two branches: Q-quants price derivatives under risk-neutral probabilities, P-quants forecast and manage risk under real-world ones.", "Quant firms earn money five ways: market making, statistical arbitrage, trend following, factor investing, and options and volatility trading.", "Edges are tiny, backtests flatter, tails and costs decide survival, leverage turns errors into ruin, and markets adapt."],
   l1: ["Combining weak signals pays because noise partly cancels; Grinold's fundamental law puts the information ratio at about IC × √breadth.", "Metrics must share a scale (anchors, winsorised z-scores or ranks), and renormalising over missing categories is safe only if data is missing at random.", "Equal weights rival fitted weights out of sample (Dawes, 1979), and a score's worth is measured by its information coefficient with future returns."],
-  l2: ["Calibration means a label means what it says: \"strong buy\" should actually beat \"buy\".", "Bands set from the real distribution of outcomes beat round numbers someone picked.", "Relative ratings (top 20%) hold up better than fixed cutoffs when markets shift."],
+  l2: ["A label is calibrated when it marks a known position in the distribution; one that fires for two-thirds of cases carries almost no information.", "Percentile bands fix what labels mean, not whether they predict; prediction is tested separately.", "For probabilities, reliability diagrams and the Brier decomposition separate calibration from resolution; version every change to the instrument."],
   l3: ["A backtest is valid only if each date uses information public on that date: filing dates, as-filed values and point-in-time index membership.", "Survivorship bias inflates returns (about 0.9% a year for mutual funds), and overlapping h-period returns shrink the effective sample to about n/h.", "Signals must be traded after they are computed and net of realistic costs, and the number of variants tried is part of the result."],
   l4: ["The Q5 − Q1 spread measures effect size and t ≈ (μ/σ)√T measures confidence; a 4% edge at 10% volatility needs about 25 years to reach t = 2.", "Hit rate ignores magnitude, and a real effect should be monotone across quintiles and stable across periods and sizes.", "Most single stocks trail the index because a few giant winners drive it, so stock picks must be judged against that base rate, not 50%."],
   l5: ["A forward test records predictions before outcomes exist, so it is the one test immune to hindsight; append-only, first-per-day and market-date rules preserve that.", "Same-day calls are correlated, so the design effect 1 + (m − 1)ρ shrinks fifty daily calls to a handful of independent observations.", "Benchmarks must match systematic risk, and paper results overstate real ones by the implementation shortfall."],
-  l6: ["Every win rate or average needs an error band around it.", "Overlapping, correlated calls carry less information than their count suggests (effective N).", "Short track records are mostly noise."],
+  l6: ["A hit rate's 95% band is ±1.96√(0.25/n); a 53% edge needs about 1,000 independent calls to show.", "Correlated calls are worth n/(1 + (n − 1)ρ) observations, never more than 1/ρ; same-day calls share the market move.", "Compare with base rates, not 50%, and shrink short records toward a skeptical prior."],
   l7: ["A p-value is the chance of data this extreme if the null is true, not the chance the null is true; resampling builds the null from the data itself.", "The smoothed p-value 2(min(b, B − b) + 1)/(B + 1) keeps a permutation test exact and never zero.", "Testing many slices manufactures discoveries; Bonferroni, Holm and Benjamini–Hochberg correct for it, and correlated data makes resampled nulls too narrow."],
   l8: ["The best of N worthless strategies scores about √(2 ln N) standard errors (about 2.8 for N = 300), and reverts to zero out of sample.", "Deflated Sharpe ratios and pre-registration correct for search; reversing a failed signal is overfitting with a minus sign.", "Published effects decay by about half after publication, costs equal roughly turnover × cost per trade, and a null result licenses only what its confidence interval excludes."],
   l9: ["Use several independent data sources and let each fail on its own.", "Missing data should block a verdict, not be silently filled with guesses.", "Cross-checking two sources catches errors either one would hide."],
@@ -5337,9 +5466,9 @@ const KEY = {
   py3: ["Free data (the French library) lets you test ideas over 100 years.", "Always compare with buy-and-hold, after costs, in both halves of the sample.", "Spotting look-ahead and survivorship on sight is the core skill."],
   m1: ["Under a normal model a 5σ daily fall happens once in about 14,000 years; under a fitted t₃ it happens every two or three years.", "Return tails follow a power law with exponent near 3, so the variance exists but population kurtosis is infinite and sample kurtosis never settles.", "Much of the fat-tailedness comes from changing volatility: a mixture of normals has kurtosis 3E[σ⁴]/E[σ²]² ≥ 3."],
   m2: ["Portfolio variance is wᵀΣw; with N equal assets it equals σ²[ρ + (1 − ρ)/N], falling to a floor of σ√ρ that no diversification removes.", "Correlations are estimated with error of about (1 − ρ²)/√n, so large covariance matrices are mostly noise and should be shrunk toward a structured target.", "Correlation rises in crashes, measures only linear association, and says nothing about tail dependence, the flaw at the heart of the Gaussian copula."],
-  m3: ["PCA finds the few directions that explain most of the movement.", "For stocks, the first one is usually \"the market\".", "It's how quants boil hundreds of assets down to a handful of risk factors."],
+  m3: ["The first principal component maximises wᵀΣw on the unit sphere; it is the top eigenvector, and its eigenvalue is its variance.", "Compute PCA from the SVD of the demeaned data; two equal-vol assets give PC1 a share of (1 + ρ)/2.", "PCA gives yield-curve factors, statistical risk models and residual stat arb, but later components are mostly noise and unstable."],
   m4: ["OLS gives β̂ = (XᵀX)⁻¹Xᵀy, the projection of y onto the regressors, and is best linear unbiased only under the Gauss–Markov conditions.", "Alpha is estimated with standard error σ_ε/√n, so detecting a 3% alpha with 7% tracking error takes about twenty years.", "Financial data needs HAC standard errors, and omitted variables, noisy regressors, outliers and persistent predictors each bias results in known directions."],
-  m5: ["Prices wander; returns are closer to stable.", "Regressing two trending series finds fake relationships (spurious regression).", "Check for stationarity before modelling."],
+  m5: ["Stationarity means constant mean, variance and lag-only covariance; returns roughly are, prices are not.", "AR(1) with |φ| < 1 mean-reverts with half-life ln 0.5/ln φ; Dickey-Fuller has low power against slow reversion.", "Random walks regressed on each other look significant; cointegration and GARCH are the Nobel-winning fixes for levels and volatility."],
   m6: ["Return direction is unpredictable but magnitude clusters, so volatility is forecastable and the clustering itself creates fat tails.", "GARCH(1,1) forecasts revert to ω/(1 − α − β) at rate (α + β)^h; with α + β = 0.98 a shock's half-life is about 34 days.", "Implied volatility exceeds realised on average (the variance risk premium), and volatility targeting raises Sharpe ratios because risk is forecastable while returns are not."],
   mk1: ["Limit order books match by price-time priority; market orders buy certainty of execution, limit orders certainty of price, and large orders pay market impact by walking the book.", "The spread compensates liquidity providers for adverse selection: losses to informed traders recovered from uninformed ones (Glosten–Milgrom).", "Leverage L with maintenance m triggers a margin call after a fall d* = (1/L − m)/(1 − m), and no-arbitrage fixes the futures price at F = S·e^((r − q)T)."],
   m7: ["Compound growth is approximately the arithmetic mean minus half the variance, g ≈ μ − σ²/2, and the gap grows with the square of volatility.", "Terminal wealth is right-skewed: the mean exceeds the median by a factor e^(σ²T/2), so most investors finish below the average outcome.", "Leverage raises the return term linearly but the drag quadratically, so growth peaks at L* = μ/σ² and vanishes at twice that."],
@@ -5351,13 +5480,13 @@ const KEY = {
   m21: ["A bond is priced from discount factors; modified duration is its percentage price sensitivity to yield and convexity the second-order correction.", "Forward rates follow from the curve by no-arbitrage, but they exceed realised short rates on average: the term premium.", "Curve moves are mostly level, slope and curvature, and Merton's model prices credit as an option on the firm's assets."],
   m13: ["Calls pay max(S − K, 0) and puts max(K − S, 0); combinations across strikes can replicate essentially any payoff at expiry.", "Put-call parity, C − P = S − Ke^(−rT), and the no-arbitrage bounds hold with no model at all, only the absence of arbitrage.", "The second derivative of call prices in the strike is the market's risk-neutral distribution, which since 1987 shows a fat left tail."],
   m14: ["A delta hedge makes the option riskless, so its price satisfies the Black-Scholes equation and cannot depend on the stock's expected return.", "The price is a risk-neutral expectation; N(d₂) is the risk-neutral exercise probability and N(d₁) the hedge ratio.", "Hedged options trade gamma against theta, Θ ≈ −½σ²S²Γ, so options traders profit when realised volatility exceeds implied; the skew corrects the model's normality."],
-  m15: ["Stock prices are modelled as geometric Brownian motion.", "Monte Carlo prices anything by simulating many paths and averaging.", "Its error shrinks like 1 ÷ √(number of paths)."],
+  m15: ["Itô's lemma solves GBM: S_T = S₀exp[(μ − σ²/2)T + σ√T Z].", "Prices are discounted expectations under the risk-neutral measure, so pricing simulations use drift r, not μ.", "Monte Carlo error is s/√N in any dimension; antithetics, control variates, importance sampling and Longstaff-Schwartz make it practical."],
   m20: ["Trend and reversal are bets on the sign of return autocorrelation; a lag-one autocorrelation ρ gives a daily-rule Sharpe of about ρ√252 before costs.", "The sign depends on horizon: reversal over a month, momentum over 3–12 months, reversal again over 3–5 years.", "Cross-sectional momentum crashes in sharp rebounds after declines because it is then short high-beta losers; volatility scaling reduces the damage."],
   m16: ["A pairs trade needs cointegrated price levels, a stationary spread A − βB, not merely correlated returns.", "Modelled as an Ornstein–Uhlenbeck process, the spread's half-life ln 2/θ sets the typical trade length and its stationary sd sets the z-score scale.", "Professional stat arb trades factor residuals across hundreds of stocks; it fails when relationships break, when crowded books unwind, or when costs eat small profits."],
   m17: ["With informed share π and value move σ, a market maker breaks even at half-spread πσ, which is why spreads widen around news and why retail flow is paid for.", "A dealer with inventory q quotes around a reservation price s − qγσ²(T − t), skewing quotes to push inventory back toward zero.", "Quotes are free options to faster traders, so latency, short-horizon fair-value models and inventory limits are the core of the business."],
   m18: ["Overlapping labels plus shuffled folds let a model memorise neighbours, so it 'predicts' even a random walk.", "Purging removes training labels that overlap test labels, embargo removes the buffer after, and walk-forward testing mimics live trading.", "Model search is multiple testing; honest return prediction has R² well under 1%, so a striking accuracy figure usually signals leakage."],
   m19: ["Leverage L is wiped out by a move of −1/L, so limits must be set by the tail over the time needed to exit, not by volatility.", "Negatively skewed strategies look safest in calm data, so they attract the most leverage; median returns rise while ruin becomes near-certain.", "Losses become collapses through feedback: margin spirals, forced selling at the worst time (the limits of arbitrage) and crowded positions unwinding together."],
-  ml1: ["Logistic regression turns a linear score into a probability.", "Accuracy misleads; judge by log-loss, calibration and P&L after costs.", "Always fit it first as the baseline."],
+  ml1: ["Logistic regression models log-odds as linear; e^β is the odds ratio per unit of a feature.", "It is fit by minimising convex log-loss, whose gradient is Xᵀ(p − y); regularise to avoid overfitting.", "Judge against the base rate with proper scores and walk-forward, purged validation; real edges are a point or two."],
   ml2: ["Expected test error is bias² + variance + noise, and in noisy financial data variance is usually the binding constraint.", "Ridge shrinks and stabilises, lasso selects; both trade a little bias for a large cut in variance, with λ chosen by time-respecting cross-validation.", "Averaging B trees with correlation ρ leaves variance ρσ² + (1 − ρ)σ²/B, which is why forests decorrelate and boosting adds shallow trees step by step."],
   g1: ["Ten terms carry most conversations: alpha, beta, Sharpe, volatility, drawdown, leverage, factor, backtest, overfitting, spread.", "Precision beats jargon: give numbers, before or after costs.", "The insider questions: in-sample or out? Net of costs? Capacity? Max drawdown?"],
   g2: ["Most risk rules exist because of a specific disaster.", "Four patterns repeat: leverage plus crowding, models that assume calm, machine-speed failures, and edges that vanish once published.", "LTCM, the quant quake and the Flash Crash are the stories everyone cites."],
@@ -5689,6 +5818,12 @@ function renderHome(toCourses) {
 { const fc = document.getElementById("footCrest"), hc = document.querySelector(".brand .crest"); if (fc && hc) fc.src = hc.getAttribute("src"); }
 /* ---------- PRIMARY SOURCES: the original papers each lesson rests on ---------- */
 const SRC = {
+  l6: [["Kish, L. (1965). <i>Survey Sampling</i>. Wiley.", "The design effect for correlated samples."], ["Tetlock, P. E. (2005). <i>Expert Political Judgment</i>. Princeton University Press.", "Experts against base rates."], ["Grinold, R. C., &amp; Kahn, R. N. (2000). <i>Active Portfolio Management</i> (2nd ed.). McGraw-Hill.", "Breadth and the fundamental law: why independent bets matter."]],
+  l2: [["Brier, G. W. (1950). Verification of forecasts expressed in terms of probability. <i>Monthly Weather Review</i>, 78(1), 1–3.", "The Brier score."], ["Murphy, A. H. (1973). A new vector partition of the probability score. <i>Journal of Applied Meteorology</i>, 12(4), 595–600.", "Reliability, resolution and uncertainty."], ["Barber, B. M., Lehavy, R., McNichols, M., &amp; Trueman, B. (2006). Buys, holds, and sells: The distribution of investment banks' stock ratings and the implications for the profitability of analysts' recommendations. <i>Journal of Accounting and Economics</i>, 41(1–2), 87–117.", "Rating distributions before and after disclosure rules."]],
+  ml1: [["Hastie, T., Tibshirani, R., &amp; Friedman, J. (2009). <i>The Elements of Statistical Learning</i> (2nd ed.). Springer.", "Logistic regression and regularisation."], ["López de Prado, M. (2018). <i>Advances in Financial Machine Learning</i>. Wiley.", "Purged and embargoed cross-validation."], ["Gu, S., Kelly, B., &amp; Xiu, D. (2020). Empirical asset pricing via machine learning. <i>Review of Financial Studies</i>, 33(5), 2223–2273.", "Small R², large economic value."]],
+  m15: [["Glasserman, P. (2003). <i>Monte Carlo Methods in Financial Engineering</i>. Springer.", "Simulation, variance reduction and American options."], ["Boyle, P. P. (1977). Options: A Monte Carlo approach. <i>Journal of Financial Economics</i>, 4(3), 323–338.", "Monte Carlo enters option pricing."], ["Longstaff, F. A., &amp; Schwartz, E. S. (2001). Valuing American options by simulation: A simple least-squares approach. <i>Review of Financial Studies</i>, 14(1), 113–147.", "Least-squares Monte Carlo."], ["Shreve, S. E. (2004). <i>Stochastic Calculus for Finance II</i>. Springer.", "Itô's lemma, Girsanov and risk-neutral pricing."]],
+  m5: [["Hamilton, J. D. (1994). <i>Time Series Analysis</i>. Princeton University Press.", "The standard graduate text."], ["Dickey, D. A., &amp; Fuller, W. A. (1979). Distribution of the estimators for autoregressive time series with a unit root. <i>Journal of the American Statistical Association</i>, 74(366), 427–431.", "The unit-root test."], ["Granger, C. W. J., &amp; Newbold, P. (1974). Spurious regressions in econometrics. <i>Journal of Econometrics</i>, 2(2), 111–120.", "Nonsense regressions between random walks."], ["Engle, R. F., &amp; Granger, C. W. J. (1987). Co-integration and error correction. <i>Econometrica</i>, 55(2), 251–276.", "Cointegration."], ["Bollerslev, T. (1986). Generalized autoregressive conditional heteroskedasticity. <i>Journal of Econometrics</i>, 31(3), 307–327.", "GARCH."]],
+  m3: [["Jolliffe, I. T. (2002). <i>Principal Component Analysis</i> (2nd ed.). Springer.", "The standard reference."], ["Connor, G., &amp; Korajczyk, R. A. (1986). Performance measurement with the arbitrage pricing theory. <i>Journal of Financial Economics</i>, 15(3), 373–394.", "Asymptotic principal components for large cross-sections."], ["Avellaneda, M., &amp; Lee, J.-H. (2010). Statistical arbitrage in the US equities market. <i>Quantitative Finance</i>, 10(7), 761–782.", "PCA residual trading."], ["Kozak, S., Nagel, S., &amp; Santosh, S. (2018). Interpreting factor models. <i>Journal of Finance</i>, 73(3), 1183–1223.", "Why priced factors should be among the leading components."]],
   la3: [["Strang, G. (2016). <i>Introduction to Linear Algebra</i> (5th ed.). Wellesley-Cambridge Press.", "Chapter 4: projections and least squares."], ["Trefethen, L. N., &amp; Bau, D. (1997). <i>Numerical Linear Algebra</i>. SIAM.", "Conditioning and QR-based least squares."], ["Hoerl, A. E., &amp; Kennard, R. W. (1970). Ridge regression: Biased estimation for nonorthogonal problems. <i>Technometrics</i>, 12(1), 55–67.", "Ridge regression."], ["Newey, W. K., &amp; West, K. D. (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. <i>Econometrica</i>, 55(3), 703–708.", "Robust standard errors."]],
   la2: [["Strang, G. (2016). <i>Introduction to Linear Algebra</i> (5th ed.). Wellesley-Cambridge Press.", "Chapters 5–6: determinants and eigenvalues."], ["Laloux, L., Cizeau, P., Bouchaud, J.-P., &amp; Potters, M. (1999). Noise dressing of financial correlation matrices. <i>Physical Review Letters</i>, 83(7), 1467–1470.", "Random-matrix theory applied to stock correlations."]],
   la1: [["Strang, G. (2016). <i>Introduction to Linear Algebra</i> (5th ed.). Wellesley-Cambridge Press.", "Chapter 1: vectors, lengths and dot products."], ["Axler, S. (2015). <i>Linear Algebra Done Right</i> (3rd ed.). Springer.", "Inner products and the Cauchy-Schwarz inequality."]],
