@@ -3739,26 +3739,52 @@ quiz: [
 ex: `<p>1. In the lab, find the smallest φ at which Dickey-Fuller usually fails to reject a random walk with 400 points. Re-roll several times.</p>
 <p>2. Run the spurious-regression test. What percent were "significant"? Explain in two sentences why that happens.</p>`},
 
-{ id: "m6", track: "Math", title: "Volatility modelling", lead: "Returns are hard to predict. Volatility is surprisingly predictable, which is why so much of quant finance is really about risk.",
+{ id: "m6", track: "Math", title: "Volatility modelling", lead: "Returns are nearly unpredictable, but their magnitude is not. This lesson documents volatility clustering, develops the EWMA and GARCH models that forecast it, introduces realised and implied volatility, and explains the variance risk premium and volatility targeting, the two places where forecasting risk turns directly into returns.",
 body: `<h3>Volatility clustering</h3>
-<p>Big moves follow big moves and quiet days follow quiet days. Returns have little autocorrelation, but their <i>squares</i> have a lot. That's the most reliable pattern in financial data.</p>
+<p>Daily returns show almost no autocorrelation: yesterday's return says little about today's direction. Their squares and absolute values, however, are strongly and persistently autocorrelated. Large moves tend to follow large moves of either sign, and quiet days follow quiet days, a pattern Mandelbrot (1963) noticed in cotton prices and that Cont (2001) lists among the most robust stylized facts in finance. The autocorrelation of squared returns decays slowly, remaining positive for weeks or months.</p>
+<p>Clustering has two consequences already met in this course. It makes volatility forecastable, which is the subject of this lesson. And it generates fat tails: as the lesson on distributions showed, a normal return with time-varying variance has kurtosis 3E[σ⁴]/E[σ²]² &gt; 3.</p>
 <h3>EWMA</h3>
-<p>Estimate today's variance as a weighted average that favours recent days: σ²<sub>t</sub> = λσ²<sub>t−1</sub> + (1 − λ)r²<sub>t−1</sub>. RiskMetrics popularized λ = 0.94 for daily data. It's simple and reacts quickly.</p>
+<p>The simplest forecast weights recent squared returns more heavily than old ones. The <b>exponentially weighted moving average</b> updates recursively:</p>
+<p class="eq">σ²<sub>t</sub> = λσ²<sub>t−1</sub> + (1 − λ)r²<sub>t−1</sub><span>(1)</span></p>
+<p>J.P. Morgan's RiskMetrics system (1996) popularised λ = 0.94 for daily data, which places weight (1 − λ)λᵏ on the squared return k days ago. The <b>half-life</b> of a shock, the lag at which its weight halves, is ln 0.5 / ln λ ≈ 11 days. EWMA reacts quickly and needs only one parameter. Its drawback is that it has no long-run level: after a calm period it forecasts that calm will last indefinitely, and after a shock it forecasts that turbulence will persist.</p>
 <h3>GARCH(1,1)</h3>
-<p>σ²<sub>t</sub> = ω + α·r²<sub>t−1</sub> + β·σ²<sub>t−1</sub> (Bollerslev, 1986). α is how hard volatility reacts to a shock, β is its memory, and α + β is persistence. Unlike EWMA, GARCH pulls back toward a long-run level ω/(1 − α − β). Typical equity fits have α + β around 0.98.</p>
+<p>Engle (1982) introduced autoregressive conditional heteroskedasticity, work recognised with the 2003 Nobel Prize, and Bollerslev (1986) generalised it to the model now used everywhere:</p>
+<p class="eq">σ²<sub>t</sub> = ω + αr²<sub>t−1</sub> + βσ²<sub>t−1</sub><span>(2)</span></p>
+<p>The parameter α measures how strongly variance reacts to a new shock, β measures its memory, and α + β measures <b>persistence</b>. When α + β &lt; 1 the process is stationary, with unconditional variance σ̄² = ω/(1 − α − β). EWMA is the special case ω = 0, α + β = 1. The decisive difference is <b>mean reversion</b>. Taking expectations in (2) repeatedly gives the h-step forecast</p>
+<p class="eq">E<sub>t</sub>[σ²<sub>t+h</sub>] = σ̄² + (α + β)<sup>h</sup> (σ²<sub>t</sub> − σ̄²)<span>(3)</span></p>
+<p>so forecasts decay geometrically toward the long-run level. Typical daily equity fits give α ≈ 0.08 to 0.10 and α + β ≈ 0.98, implying a shock half-life of ln 0.5 / ln 0.98 ≈ 34 trading days.</p>
+<div class="wk"><p class="wkh">Worked example: forecasting after a shock</p><p>Long-run volatility is 16% a year and current volatility, after a sell-off, is 40%. With α + β = 0.98, the variance gap (0.40² − 0.16²) shrinks by a factor 0.98 each day. After 34 days the gap has halved, giving variance 0.0256 + 0.5 × 0.1344 = 0.0928, or about 30% volatility; after 100 days, 0.98¹⁰⁰ ≈ 0.13 and volatility is about 20%. The term structure of forecast volatility therefore slopes down after shocks and up after calm periods, a pattern also visible in option prices.</p></div>
+<h3>Asymmetry: the leverage effect</h3>
+<p>Volatility rises more after falls than after rises of the same size. Black (1976) called this the <b>leverage effect</b>, reasoning that a falling share price raises a firm's debt-to-equity ratio and so the riskiness of its equity, though the effect is too large to be explained by leverage alone. Glosten, Jagannathan and Runkle (1993) extended (2) with an extra term γ r²<sub>t−1</sub> applied only when r<sub>t−1</sub> &lt; 0. Estimated γ is large and significant for equity indices, and the asymmetry is one source of the negative skewness of index returns.</p>
+<h3>Realised volatility</h3>
+<p>With intraday data, daily variance can be measured almost directly as the sum of squared high-frequency returns. Andersen, Bollerslev, Diebold and Labys (2003) developed this <b>realised volatility</b> and showed that modelling it directly gives better forecasts than GARCH applied to daily returns. A notably effective model is Corsi's (2009) heterogeneous autoregression, which forecasts tomorrow's realised volatility from its daily, weekly and monthly averages, mimicking the different horizons of traders who generate it. Realised volatility also clarifies how much of a GARCH model's apparent error is simply noise in daily squared returns as a measure of the true variance.</p>
+<h3>Implied volatility and the variance risk premium</h3>
+<p>Option prices embed the market's forecast of future volatility. Inverting an option-pricing formula gives <b>implied volatility</b>; the VIX index summarises the 30-day implied volatility of S&amp;P 500 options. On average, implied volatility exceeds the volatility subsequently realised. Carr and Wu (2009) measured this <b>variance risk premium</b> across indices and stocks and found it large and persistent for indices. Option buyers pay for insurance against volatility spikes, and sellers earn a premium for providing it, a premium that is compensation for losing heavily in crashes, as the lessons on risk metrics and blowups emphasise.</p>
 <h3>Why it matters</h3>
-<ul><li>Risk models and VaR use these forecasts daily.</li>
-<li><b>Volatility targeting</b> scales position size by 1/forecast vol, holding risk steady.</li>
-<li>Changing volatility alone creates fat tails, even from normal shocks, as the lab shows.</li>
-<li>Implied volatility from options is the market's own forecast, and it usually runs above later realized vol: the variance risk premium.</li></ul>`,
-code: [["EWMA volatility in pandas", `ewma_vol = (returns**2).ewm(alpha=0.06).mean() ** 0.5 * np.sqrt(252)
-# GARCH: from arch import arch_model; arch_model(100*returns).fit()`]],
+<p>Volatility forecasts are inputs to value at risk, option pricing, hedge ratios and position sizing. The most direct application is <b>volatility targeting</b>: scale each position by the inverse of its forecast volatility so that risk stays roughly constant. Moreira and Muir (2017) showed that scaling factor portfolios this way raised their Sharpe ratios substantially, because volatility is forecastable while expected returns do not rise proportionally when volatility does. Reducing exposure in turbulent periods therefore sacrifices less return than risk. The calculator below shows how targeting smooths a strategy's realised risk.</p>`,
+code: [["EWMA and GARCH(1,1)", `import numpy as np
+from arch import arch_model
+
+lam = 0.94
+var = np.empty(len(r)); var[0] = r[:20].var()
+for t in range(1, len(r)):                       # equation (1)
+    var[t] = lam * var[t - 1] + (1 - lam) * r[t - 1] ** 2
+
+res = arch_model(100 * r, vol="GARCH", p=1, q=1).fit(disp="off")
+a, b = res.params["alpha[1]"], res.params["beta[1]"]
+a + b, np.log(0.5) / np.log(a + b)               # persistence and half-life in days
+
+gjr = arch_model(100 * r, vol="GARCH", p=1, o=1, q=1).fit(disp="off")
+gjr.params["gamma[1]"]                           # asymmetry: larger after falls`]],
 quiz: [
- ["α + β = 0.99 in a GARCH model means…", ["Shocks to volatility fade very slowly", "Volatility is constant", "The model is broken"], 0, "Half-life about 69 days."],
- ["Which is more predictable day to day?", ["Volatility", "Returns", "Both equally"], 0, "Squared returns are strongly autocorrelated."],
- ["Volatility targeting does what when forecast vol doubles?", ["Halves the position", "Doubles the position", "Nothing"], 0, "Size ∝ 1/vol."]],
-ex: `<p>1. In the lab, set α = 0.05, β = 0.94 and then α = 0.2, β = 0.75. Same persistence, different behaviour. Describe it.</p>
-<p>2. Note the excess kurtosis of the returns at high α. Where did the fat tails come from if every daily shock is normal?</p>`},
+ ["Daily returns show almost no autocorrelation, but squared returns show a lot. What does that imply?", ["Direction is unpredictable but magnitude is forecastable", "Returns are independent", "Returns are predictable"], 0, "Volatility clustering: dependence lives in the second moment."],
+ ["A GARCH fit has α + β = 0.98. What is the half-life of a volatility shock?", ["About 34 days", "About 2 days", "It never decays"], 0, "ln 0.5 / ln 0.98 ≈ 34."],
+ ["What does GARCH do that EWMA does not?", ["Revert toward a long-run variance level", "React to recent shocks", "Use squared returns"], 0, "EWMA is GARCH with ω = 0 and α + β = 1, so it has no anchor."],
+ ["Implied volatility usually exceeds subsequent realised volatility. Why?", ["Option buyers pay a premium for insurance against volatility spikes", "Options are mispriced by error", "Realised volatility is measured with bias"], 0, "The variance risk premium compensates sellers for crash losses."]],
+ex: `<p>1. Derive the unconditional variance ω/(1 − α − β) by taking expectations of (2) in a stationary state. Then derive the forecast formula (3).</p>
+<p>2. In the lab, set α = 0.05, β = 0.94, and then α = 0.2, β = 0.75. Persistence is the same; describe how the paths differ and explain why from (2).</p>
+<p>3. Note the excess kurtosis of the returns at high α. Where did the fat tails come from if every daily shock is normal?</p>
+<p>4. Using (3), compute the average expected variance over the next 21 trading days when current volatility is 40% and long-run volatility is 16%, with α + β = 0.98. This is roughly what a one-month option should price, before any risk premium.</p>`},
 
 { id: "mk1", track: "Markets", title: "Market mechanics", lead: "Every strategy is ultimately a sequence of orders sent into a market with rules of its own. This lesson describes how modern exchanges match buyers and sellers, why the spread exists and who earns it, and how short selling, margin and futures create leverage, together with the precise conditions under which that leverage forces a position closed.",
 body: `<h3>The limit order book</h3>
@@ -4024,26 +4050,52 @@ ex: `<p>1. Derive (1) from the tangency condition Σw<sub>T</sub> ∝ μ − r<s
 <p>4. Download the monthly Fama-French three-factor file from Kenneth French's data library. Compute each factor's average annual return and t-statistic for 1963–1990 and 1991 to the present. Which premium has weakened most, and is the change itself statistically significant?</p>
 <p>5. Argue whether McLean and Pontiff's finding, a 58% decline after publication, is better evidence for the risk explanation or for the mispricing explanation, and say what additional data would distinguish them.</p>`},
 
-{ id: "m11", track: "Markets", title: "Position sizing and Kelly", lead: "A good edge with bad sizing loses. Sizing is a strategy of its own.",
+{ id: "m11", track: "Markets", title: "Position sizing and Kelly", lead: "An edge determines whether a strategy should be traded; sizing determines whether its owner ends up rich or ruined. This lesson derives the Kelly criterion for discrete bets and continuous strategies, proves its growth-optimal property, quantifies the drawdowns it implies, and explains why professionals who understand it best almost always bet a fraction of it.",
 body: `<h3>The Kelly criterion (Kelly, 1956)</h3>
-<p>For a repeated bet that wins with probability p and pays b-to-1, the fraction of wealth that maximizes long-run growth is <b>f* = p − (1 − p)/b</b>. Ed Thorp used it at blackjack tables and then in his hedge fund. For a continuous strategy, the Kelly leverage is about μ/σ².</p>
-<h3>Why the curve has that shape</h3>
-<p>Growth ≈ f·edge − f²·σ²/2: gains rise linearly with size, losses from volatility drag rise with its square. Growth peaks at f* and hits zero at about 2f*. Beyond that, you shrink even with a winning edge.</p>
+<p>Consider a bet repeated many times that wins with probability p and pays b for each unit staked, losing the stake otherwise. A bettor stakes a fixed fraction f of current wealth each time. After n bets with W wins, wealth is W₀(1 + fb)<sup>W</sup>(1 − f)<sup>n−W</sup>, so the growth rate per bet converges, by the law of large numbers, to</p>
+<p class="eq">g(f) = p ln(1 + fb) + (1 − p) ln(1 − f)<span>(1)</span></p>
+<p>Setting g′(f) = 0 gives the <b>Kelly fraction</b></p>
+<p class="eq">f* = p − (1 − p)/b<span>(2)</span></p>
+<p>the edge divided by the odds. Kelly, an engineer at Bell Labs, derived it in 1956 from information theory; Thorp applied it at blackjack and then in one of the first quantitative hedge funds.</p>
+<div class="wk"><p class="wkh">Worked example: a 55% coin</p><p>An even-money bet (b = 1) wins with probability 0.55. By (2), f* = 0.55 − 0.45 = 0.10: stake 10% of wealth. The growth rate is g = 0.55 ln 1.1 + 0.45 ln 0.9 ≈ 0.0050 per bet, so wealth grows by a factor of about e<sup>5</sup> ≈ 150 over 1,000 bets. At f = 0.20, twice Kelly, g = 0.55 ln 1.2 + 0.45 ln 0.8 ≈ 0.0000: no growth at all, despite a positive edge on every bet. At f = 0.25, g is negative and wealth tends to zero.</p></div>
+<h3>The continuous version</h3>
+<p>For a strategy with excess return μ and volatility σ, held at leverage f and rebalanced continuously, the growth rate of wealth is approximately</p>
+<p class="eq">g(f) = r + fμ − f²σ²/2<span>(3)</span></p>
+<p>Expected return rises linearly with leverage, while volatility drag rises with its square, as in the lesson on returns and compounding. The maximum is at f* = μ/σ², where the growth rate in excess of r is μ²/(2σ²) = SR²/2. Growth falls back to r at 2f*, and beyond that leverage destroys wealth however good the strategy. A strategy with 6% excess return and 15% volatility has Kelly leverage 0.06/0.0225 ≈ 2.7.</p>
+<h3>Why Kelly is special</h3>
+<p>Breiman (1961) proved that the Kelly strategy has two optimality properties in the long run: it maximises the asymptotic growth rate of wealth, and it minimises the expected time to reach any large wealth target. Any strategy that differs from it substantially and persistently will, with probability approaching one, end up with less wealth than Kelly. It is also <b>myopic</b>: the optimal fraction depends only on the current bet, not on the horizon.</p>
+<p>These properties do not make Kelly the right choice for every investor. Samuelson (1979) objected, in a paper written almost entirely in words of one syllable to make the point unmistakable, that maximising expected log wealth is optimal only for an investor whose utility is logarithmic. An investor more averse to risk should bet less, and the long-run dominance argument says nothing about the outcomes that matter within a finite lifetime.</p>
 <h3>Why pros bet less: fractional Kelly</h3>
-<p>Your p is an estimate, and overestimating it pushes you past the peak. Full Kelly also has brutal drawdowns, with a real chance of halving your money along the way. Half-Kelly keeps about 75% of the growth with far smoother paths.</p>
+<p>Two arguments favour betting a fraction c of the Kelly amount. The first is <b>drawdowns</b>. For the continuous model, the probability that wealth ever falls to a fraction x of its starting value is</p>
+<p class="eq">P(ever reach x) = x<sup>2/c − 1</sup><span>(4)</span></p>
+<p>At full Kelly (c = 1), the chance of at some point losing half the money is 50%, and of losing 90% is 10%. At half Kelly (c = ½), those probabilities fall to 12.5% and 0.1%, while by (3) the growth rate is still 75% of the maximum. The trade is very favourable.</p>
+<p>The second argument is <b>estimation error</b>. The inputs to (2) and (3) are estimates, and the lesson on the CLT showed how imprecise estimates of μ are. Because growth falls off steeply beyond f*, overestimating the edge is far more costly than underestimating it. An investor who believes the Sharpe ratio is twice its true value, and bets full Kelly on that belief, is actually at 2f*, with zero growth. Fractional Kelly is insurance against one's own optimism.</p>
 <h3>Other sizing approaches</h3>
-<ul><li><b>Volatility targeting:</b> size so each position contributes fixed expected risk.</li>
-<li><b>Risk budgets:</b> cap the loss per trade (e.g. 1% of equity).</li>
-<li><b>Drawdown rules:</b> reduce size after losses. Prop-firm evaluations like your Topstep work are built around these.</li></ul>`,
-code: [["Kelly for a continuous strategy", `mu, sigma = 0.08, 0.20          # excess return, volatility
-kelly_leverage = mu / sigma**2  # = 2.0x
-half_kelly = kelly_leverage / 2`]],
+<ul><li><b>Volatility targeting.</b> Size positions so each contributes a fixed amount of forecast risk, as in the volatility lesson. This is Kelly with σ updated continuously and μ held fixed.</li>
+<li><b>Risk budgets.</b> Limit the loss tolerated on any single trade, for example 1% of equity at a stop level, which caps position size by the distance to the stop.</li>
+<li><b>Drawdown control.</b> Grossman and Zhou (1993) derived the optimal policy for an investor who must never lose more than a fixed fraction of peak wealth: exposure is proportional to the distance between current wealth and the floor, shrinking to zero as the floor approaches. Many trading firms impose rules of this kind on their traders.</li></ul>`,
+code: [["Kelly fractions and drawdown probabilities", `import numpy as np
+
+p, b = 0.55, 1.0
+f_star = p - (1 - p) / b                         # (2): 0.10
+g = lambda f: p * np.log(1 + f * b) + (1 - p) * np.log(1 - f)
+g(f_star), g(2 * f_star)                         # 0.0050, ≈ 0.0000
+
+mu, sigma = 0.06, 0.15
+kelly_leverage = mu / sigma**2                   # (3): ≈ 2.67
+
+c, x = 0.5, 0.5                                  # half Kelly, chance of ever halving
+x ** (2 / c - 1)                                 # (4): 0.125`]],
 quiz: [
- ["Win 60% of even-money bets. Kelly fraction?", ["20%", "60%", "10%"], 0, "0.6 − 0.4/1."],
- ["Betting about 2× Kelly gives long-run growth of…", ["About zero", "Twice as much", "Slightly less"], 0, "The growth curve crosses zero near 2f*."],
- ["Why bet half-Kelly?", ["Edge estimates are uncertain and full Kelly has huge drawdowns", "Kelly is wrong", "Regulators require it"], 0, "Most of the growth, much less pain."]],
-ex: `<p>1. In the lab with p = 0.55, b = 1, compare 0.5×, 1× and 2× Kelly: median wealth and the share of paths that fell 90%.</p>
-<p>2. A strategy has 6% excess return and 15% vol. What's its Kelly leverage? Would you use it?</p>`},
+ ["An even-money bet wins with probability 0.55. What fraction of wealth does Kelly stake?", ["10%", "55%", "5%"], 0, "f* = p − (1 − p)/b = 0.55 − 0.45."],
+ ["Betting twice the Kelly fraction on a positive-edge bet produces long-run growth of…", ["About zero", "Twice the Kelly growth", "Half the Kelly growth"], 0, "In (3), g(2f*) = r: the extra volatility drag cancels the extra return."],
+ ["At half Kelly, what share of the maximum growth rate is retained?", ["75%", "50%", "25%"], 0, "g(f*/2) = μ²/(2σ²) × (1 − 1/4)."],
+ ["Under full Kelly in the continuous model, what is the probability of ever losing half the starting wealth?", ["50%", "12.5%", "5%"], 0, "From (4) with c = 1: x^(2/c − 1) = 0.5."]],
+ex: `<p>1. Derive (2) from (1). Then show that f* &gt; 0 if and only if the bet has positive expected value.</p>
+<p>2. Derive (3) using Itô's lemma or the volatility-drag approximation from the returns lesson, and find f* and the maximum growth rate.</p>
+<p>3. Derive (4) using the fact that a Brownian motion with drift m &gt; 0 and variance s² per unit time ever falls a distance a below its start with probability e<sup>−2ma/s²</sup>.</p>
+<p>4. In the lab with p = 0.55 and b = 1, compare 0.5×, 1× and 2× Kelly: median wealth and the share of paths that fell 90%. Compare with (4).</p>
+<p>5. A strategy has 6% excess return and 15% volatility. What is its Kelly leverage? If the true Sharpe ratio might be anywhere from 0.2 to 0.4, what leverage would you choose, and why?</p>`},
 
 { id: "m12", track: "Markets", title: "Market microstructure", lead: "Prices aren't a single number. They're a queue of orders, and trading moves them against you.",
 body: `<h3>The limit order book</h3>
@@ -4224,54 +4276,99 @@ quiz: [
 ex: `<p>1. In the lab, find the break-even half-spread when informed share is 40%. Does the simulation agree with h = πσ?</p>
 <p>2. Set skew to 0 and compare maximum inventory with skew at 0.05. Why does a market maker care?</p>`},
 
-{ id: "m18", track: "Strategies", title: "Machine learning without fooling yourself", lead: "Financial data is short, noisy and overlapping. Standard ML practice leaks the future into the past and reports fake accuracy.",
-body: `<h3>Why finance is hard for ML</h3>
-<ul><li><b>Low signal-to-noise:</b> a real edge might be 51–53% accuracy. Images and text have no equivalent of that.</li>
-<li><b>Non-stationarity:</b> the relationships change as markets adapt.</li>
-<li><b>Little independent data:</b> 20 years of daily data is about 5,000 points, heavily correlated.</li></ul>
+{ id: "m18", track: "Strategies", title: "Machine learning without fooling yourself", lead: "The standard machine-learning workflow assumes independent observations and plentiful signal. Financial data offers neither, and applying the workflow unchanged produces impressive accuracy that vanishes in live trading. This lesson identifies the specific mechanisms of leakage, derives the purging and embargo procedures that prevent them, and sets realistic expectations for what a valid model can achieve.",
+body: `<h3>Why finance is hard for machine learning</h3>
+<p>Three properties of financial data separate it from the image and text problems on which machine learning made its reputation.</p>
+<ul><li><b>Low signal-to-noise.</b> A model that predicts daily direction correctly 52% of the time may be very valuable. In image recognition, 52% accuracy on a binary task is failure. Because the signal is small, the variance term in the bias-variance decomposition dominates, and any leakage of information, however slight, can exceed the true signal.</li>
+<li><b>Non-stationarity.</b> Relationships change as markets adapt, regulation changes and strategies become crowded. A pattern estimated from 2005–2015 data may simply not apply afterwards, and the model has no way of knowing.</li>
+<li><b>Little independent data.</b> Twenty years of daily data is about 5,000 observations, heavily correlated with one another. Compared with the millions of independent labelled examples behind modern vision models, the effective sample is minute.</li></ul>
 <h3>Leakage from overlapping labels</h3>
-<p>If each day's label is the next 20 days' return, neighbouring labels share 19 days of the same returns. Shuffle the data into random folds and each test day's twin sits in training, so the model "predicts" by memorizing its neighbour. The lab shows a pure random walk "predicted" well above 50% this way.</p>
-<h3>The fixes (López de Prado, <i>Advances in Financial Machine Learning</i>)</h3>
-<ul><li><b>Never shuffle time series.</b> Use contiguous folds or walk-forward testing.</li>
-<li><b>Purging:</b> drop training samples whose labels overlap the test window.</li>
-<li><b>Embargo:</b> also drop a buffer just after the test window.</li>
-<li><b>Walk-forward:</b> train only on the past, test on the future, roll forward. Closest to live trading.</li></ul>
-<h3>Other traps</h3>
-<p>Features computed with the full sample (normalizing with future means), survivorship in the training universe, and trying hundreds of models and reporting the best (Overfitting lesson). Simple, regularized models often beat deep ones on financial data.</p>`,
-code: [["walk-forward with a purge gap", `for split in range(n_splits):
-    test = slice(t0 + split*step, t0 + (split+1)*step)
-    train = slice(0, test.start - purge)     # past only, minus label overlap
-    model.fit(X[train], y[train]); score(model, X[test], y[test])`]],
-quiz: [
- ["Labels are 20-day forward returns, sampled daily. Shuffled k-fold CV will likely…", ["Overstate accuracy through leakage", "Understate it", "Be exactly right"], 0, "Overlapping labels in train and test."],
- ["Purging removes…", ["Training samples whose label windows overlap the test period", "Outliers", "Losing trades"], 0, "It kills the leak."],
- ["Your model hits 70% directional accuracy on daily stock returns. First reaction?", ["Look for leakage", "Raise money", "Add more features"], 0, "Real edges are tiny."]],
-ex: `<p>1. In the lab, compare all three accuracies with purge 0, then 20, then 40. Which test should you trust?</p>
-<p>2. List three ways a feature could leak future information, other than label overlap.</p>`},
+<p>Suppose each day's label is the return over the following twenty days. Neighbouring labels then share nineteen of their twenty days, so they are almost the same number. Standard k-fold cross-validation shuffles days into random folds, which places nearly every test day's near-duplicate in the training set. A sufficiently flexible model can then "predict" each test label by recognising its neighbour, scoring well above chance on data that has no predictable structure at all. The lab demonstrates this on a pure random walk.</p>
+<p>The mechanism is a special case of <b>leakage</b>, the use during training of information that would not be available at prediction time. Kaufman, Rosset and Perlich (2012) catalogue its forms across data mining and note that it is among the most common reasons for models that look good in development and fail in production. In finance it is especially insidious because the leaked information need only be worth a fraction of a percent to exceed the genuine signal.</p>
+<h3>Purging and embargo</h3>
+<p>López de Prado (2018) formalised two remedies. Let each observation i have a label determined by prices over an interval [t<sub>i</sub>, t<sub>i</sub> + h]. For a test fold covering [T₀, T₁]:</p>
+<p class="eq">purge every training i with [t<sub>i</sub>, t<sub>i</sub> + h] ∩ [T₀, T₁ + h] ≠ ∅<span>(1)</span></p>
+<p><b>Purging</b> removes training observations whose label windows overlap any test label window, so no training label shares returns with a test label. <b>Embargo</b> additionally removes a buffer of training observations immediately after the test fold, because features such as moving averages and volatility estimates computed just after the test period still contain information from within it. Together they make each test fold genuinely unseen.</p>
+<h3>Walk-forward testing</h3>
+<p>The most conservative design is <b>walk-forward</b> evaluation: train only on data before a cut-off, test on the period immediately after, move the cut-off forward and repeat. It mimics live trading exactly, since a model never sees the future of any test point. Its drawbacks are that early folds train on little data and that the result depends on one historical path. López de Prado's <b>combinatorial purged cross-validation</b> addresses the second by testing on many combinations of purged folds, producing a distribution of out-of-sample performance rather than a single number.</p>
+<div class="wk"><p class="wkh">Worked example: what the lab shows</p><p>On a random walk with twenty-day forward labels, a flexible classifier scores far above 50% under shuffled five-fold cross-validation. With purging of twenty days, the score falls to about 50%; with walk-forward testing, it is about 50% as well. The true answer is 50%, since a random walk is unpredictable by construction. Only the purged and walk-forward procedures report it.</p></div>
+<h3>Other sources of leakage</h3>
+<ul><li><b>Full-sample preprocessing.</b> Standardising features with means and standard deviations computed over the whole sample tells the training period about the test period's level. All preprocessing must be fitted on training data alone.</li>
+<li><b>Feature timing.</b> A feature stamped with a date may have become available later, as with accounting data and revised macroeconomic series, the look-ahead problem of the backtesting lesson.</li>
+<li><b>Survivorship in the universe.</b> Training only on stocks that survived to the present teaches a model that every stock survives.</li>
+<li><b>Target leakage.</b> A feature that is a consequence of the label rather than a predictor of it, such as a volume measure that includes the reaction to the very move being predicted.</li></ul>
+<h3>Model search is multiple testing</h3>
+<p>Hyperparameter tuning, feature selection and architecture search each evaluate many candidate models on the same validation data. The best of them is selected partly for luck, exactly as in the lesson on what you may conclude. The number of configurations tried must be recorded, and the final model's performance should be measured once, on data held out from the entire search, or corrected with a deflated Sharpe ratio. A validation set used to choose among a thousand models is no longer a validation set.</p>
+<h3>Realistic expectations</h3>
+<p>The academic evidence is sobering and encouraging at once. Gu, Kelly and Xiu (2020), using careful out-of-sample design, found monthly R² values well under 1% for every method, yet economically large improvements over linear models. That is what success looks like: tiny predictability, validated honestly, combined across many assets and periods. Reports of 60 or 70% directional accuracy on daily returns, by contrast, almost always indicate leakage. The appropriate response to a surprisingly good result in this field is to search for the leak before celebrating the signal.</p>`,
+code: [["Purged walk-forward evaluation", `import numpy as np
 
-{ id: "m19", track: "Strategies", title: "Leverage, risk and blowups", lead: "Most funds don't die from bad ideas. They die from good ideas with too much leverage when correlations hit 1.",
-body: `<h3>The famous blowups</h3>
-<ul><li><b>LTCM (1998):</b> Nobel laureates, convergence trades, balance-sheet leverage around 25:1. The Russian default made spreads widen instead of converge; the fund lost about $4.6B in months and the Fed organized a bank-led rescue.</li>
-<li><b>Quant quake (August 2007):</b> crowded equity stat-arb funds unwound together; similar books lost heavily in days.</li>
-<li><b>Knight Capital (2012):</b> a deployment error left old code live and the firm lost about $440M in 45 minutes. Engineering is risk management.</li>
-<li><b>Archegos (2021):</b> concentrated, hidden leverage through swaps; banks lost over $10B when it collapsed.</li></ul>
-<h3>The pattern</h3>
-<p>A strategy with steady small gains and rare large losses looks safe in calm data. Leverage multiplies the gains, so the median looks wonderful, right until the rare loss times the leverage exceeds the capital. The lab shows the median return rising with leverage while the chance of being wiped out climbs to near-certainty.</p>
-<h3>What good risk management looks like</h3>
-<ul><li>Stress tests: what if correlations go to 1 and the worst historical month doubles?</li>
-<li>Leverage limits set by the tail, not the volatility.</li>
-<li>Liquidity planning: can you exit without moving the market (Microstructure lesson)?</li>
-<li>Kill switches, position limits and code review: Knight's lesson.</li></ul>
-<div class="callout">To make money you must first survive. Every compounding formula assumes you stay in the game.</div>`,
-code: [["a crude stress test", `stress_ret = (weights * worst_month_returns).sum() * 2   # double the worst month
-equity_after = equity * (1 + leverage * stress_ret)
-assert equity_after > 0.5 * equity, "leverage too high for the tail"`]],
+def purged_walk_forward(n, n_splits, horizon, embargo):
+    step = n // (n_splits + 1)
+    for k in range(1, n_splits + 1):
+        test = np.arange(k * step, min((k + 1) * step, n))
+        train_end = test[0] - horizon          # purge: labels may not reach the test fold
+        train = np.arange(0, max(train_end, 0))
+        yield train, test                      # embargo matters when training also uses later data
+
+for tr, te in purged_walk_forward(len(X), 5, horizon=20, embargo=5):
+    scaler.fit(X[tr])                          # preprocessing fitted on training data only
+    model.fit(scaler.transform(X[tr]), y[tr])
+    score(model, scaler.transform(X[te]), y[te])`]],
 quiz: [
- ["A 4% unlevered loss at 25× leverage is…", ["A 100% loss: wiped out", "A 4% loss", "A 29% loss"], 0, "4 × 25 = 100."],
- ["Leverage tends to raise the median outcome while…", ["Raising the probability of ruin", "Lowering all risk", "Leaving tails unchanged"], 0, "The lab shows both curves."],
- ["Knight Capital's 2012 loss came from…", ["A software deployment error", "A bad macro bet", "A rogue trader"], 0, "Operational risk."]],
-ex: `<p>1. In the lab, find the leverage that maximizes median return, and the leverage where ruin first exceeds 5%. How far apart are they?</p>
-<p>2. Write one paragraph: what risk limits would you have imposed on LTCM, given what you now know?</p>`},
+ ["Labels are 20-day forward returns, and days are shuffled into random folds. Why does accuracy look high even on a random walk?", ["Each test day's near-duplicate label sits in the training set", "Random walks are secretly predictable", "Shuffling adds noise that helps the model"], 0, "Neighbouring labels share 19 of 20 days; the model recognises neighbours rather than predicting."],
+ ["What does purging remove?", ["Training observations whose label windows overlap the test labels", "Test observations with extreme values", "Features with low importance"], 0, "Equation (1): no training label may share returns with a test label."],
+ ["Standardising features with the full-sample mean and standard deviation before splitting is a problem because…", ["The training data learns about the test period's level and scale", "Standardisation is never allowed", "It slows training"], 0, "All preprocessing must be fitted on training data only."],
+ ["A model reports 68% accuracy predicting daily stock direction. What is the most likely explanation?", ["Leakage somewhere in the pipeline", "A genuine and durable edge", "A lucky random seed"], 0, "Validated daily predictability is a few percentage points at most."]],
+ex: `<p>1. In the lab, compare all three accuracies with purge 0, then 20, then 40. Which test should you trust, and why does purge 40 not help further?</p>
+<p>2. List three ways a feature could leak future information other than label overlap, and give a concrete financial example of each.</p>
+<p>3. Explain why the embargo is needed even after purging, using a 50-day moving-average feature as the example. How long should the embargo be?</p>
+<p>4. A researcher tries 500 hyperparameter configurations and reports the best validation Sharpe ratio of 1.8, with 3 years of daily data. Using the expected-maximum formula from the lesson on what you may conclude, estimate what Sharpe ratio pure noise would produce as the best of 500. What should be reported instead?</p>`},
+
+{ id: "m19", track: "Strategies", title: "Leverage, risk and blowups", lead: "Funds rarely fail because their ideas were wrong. They fail because sound ideas were levered until an unusual but foreseeable loss exceeded their capital, often while every similar fund was trying to sell the same assets. This lesson develops the arithmetic of ruin, the mechanics of funding and liquidity spirals, and the lessons of four famous collapses.",
+body: `<h3>The arithmetic of ruin</h3>
+<p>A position levered L times turns an asset return R into a return on equity of approximately LR, less financing costs. Equity is wiped out when</p>
+<p class="eq">1 + L·R ≤ 0   ⟺   R ≤ −1/L<span>(1)</span></p>
+<p>At 2× leverage the fatal move is −50%; at 10× it is −10%; at 25× it is −4%. The question a leveraged investor must answer is not how volatile the asset is but how likely a move of −1/L is over the period before positions can be reduced. Under a normal model with daily volatility 1%, a −4% day is a four-sigma event expected once in about 125 years. The lesson on fat tails showed that under realistic tails it arrives every few years.</p>
+<p>The lesson on Kelly sizing gave the growth-rate view: expected log growth r + Lμ − L²σ²/2 peaks at L* = μ/σ² and becomes negative beyond 2L*. Equation (1) adds a cliff that the smooth formula omits. Even below 2L*, a single jump larger than 1/L ends the game, and no subsequent good fortune can reverse it, because compounding requires that capital survive.</p>
+<h3>The pattern</h3>
+<p>The strategies most often levered are those that look safest in calm data: steady small gains, low measured volatility, high Sharpe ratio. Many have negatively skewed payoffs. Selling options, providing liquidity, convergence trades and carry trades all earn a small premium most of the time and occasionally lose a large multiple of it. Leverage multiplies the small gains, so median outcomes improve impressively as leverage rises, while the probability of the rare loss exceeding capital climbs toward certainty over a long enough horizon. The calculator below shows a levered drop, and the lab shows median return and ruin probability diverging as leverage rises.</p>
+<h3>Funding and liquidity spirals</h3>
+<p>The loss that destroys a leveraged fund is usually not a single exogenous shock but a feedback loop. Brunnermeier and Pedersen (2009) modelled it. When prices fall, leveraged traders lose capital; lenders, facing greater volatility, raise margin requirements; traders must sell to meet them; their selling pushes prices further down, which raises margins again. Market liquidity, the ease of trading an asset, and funding liquidity, the ease of financing a position, reinforce each other in both directions.</p>
+<p>Shleifer and Vishny (1997) identified the cruel corollary, the <b>limits of arbitrage</b>. Professional arbitrageurs manage other people's money, and investors withdraw capital after losses. When a mispricing widens, which is exactly when the trade becomes most attractive, arbitrageurs are forced to liquidate rather than add, and their selling widens it further. A trade can be correct in the long run and fatal in the short run.</p>
+<p><b>Crowding</b> turns these spirals systemic. When many funds hold similar positions, one fund's forced selling causes losses at the others, which then sell in turn. Correlations among the funds' returns, low in normal times, approach one in the unwinding.</p>
+<h3>Four collapses</h3>
+<ul><li><b>Long-Term Capital Management (1998).</b> The fund, whose partners included two Nobel laureates, held convergence trades levered about 25 to 1 on balance sheet, with derivatives of far larger notional value. After Russia defaulted in August 1998, investors fled to liquid assets, spreads widened instead of converging, and other traders, knowing LTCM's positions, traded against them. The fund lost about $4.6 billion in months, and the Federal Reserve Bank of New York organised a $3.6 billion recapitalisation by fourteen banks to avoid a disorderly liquidation.</li>
+<li><b>The quant quake (August 2007).</b> Many equity market-neutral funds held similar long-short portfolios. When some began liquidating, probably to raise cash after losses elsewhere, prices moved against all of them at once, and stat-arb funds lost heavily over a few days before partly recovering. Khandani and Lo (2011) reconstructed the episode with a simulated contrarian strategy and attributed it to the rapid unwinding of crowded positions.</li>
+<li><b>Knight Capital (2012).</b> A software deployment left obsolete code active on one of eight servers. On August 1 it sent millions of unintended orders, and the firm lost about $440 million in 45 minutes, more than its capital. Operational risk is risk in the full sense.</li>
+<li><b>Archegos Capital (2021).</b> A family office built concentrated positions in a handful of stocks through total return swaps with several banks, each unaware of the others' exposure. When the stocks fell in March 2021, the banks raced to sell collateral; those that sold last lost most. Total bank losses exceeded $10 billion, including about $5.5 billion at Credit Suisse.</li></ul>
+<h3>What good risk management looks like</h3>
+<ul><li><b>Leverage set by the tail, not by volatility.</b> Choose L so that the worst plausible move over the time needed to exit, taken from stressed history and fat-tailed models rather than normal ones, leaves capital intact.</li>
+<li><b>Stress tests with stressed correlations.</b> Ask what happens if correlations go to one, margins double and the worst historical month recurs at twice its size.</li>
+<li><b>Liquidity-adjusted horizons.</b> A position that takes twenty days to exit has twenty days of tail risk, not one. Size it by its exit time.</li>
+<li><b>Knowledge of the crowd.</b> Positions shared with many other funds carry a risk invisible in their own history; the relevant question is who else would be forced to sell.</li>
+<li><b>Operational controls.</b> Pre-trade limits, kill switches, code review and staged deployment, the lessons of Knight.</li></ul>
+<div class="callout">To make money, one must first survive. Every compounding formula in this course assumes the investor remains in the game.</div>`,
+code: [["Tail-based leverage check", `import numpy as np
+
+def max_leverage(stress_return, keep=0.5):
+    """Largest leverage that keeps at least keep × equity after the stress move."""
+    return (1 - keep) / -stress_return
+
+max_leverage(-0.04)        # 12.5x keeps half the equity after a 4% fall
+max_leverage(-0.20)        # 2.5x after a 1987-sized day
+
+equity_after = lambda L, R: 1 + L * R
+equity_after(25, -0.04)    # 0.0: ruin at LTCM-like leverage`]],
+quiz: [
+ ["At 25× leverage, what asset move wipes out equity?", ["A fall of 4%", "A fall of 25%", "A fall of 50%"], 0, "From (1), ruin when R ≤ −1/L."],
+ ["Why do negatively skewed strategies attract leverage?", ["Their calm-period statistics show low volatility and high Sharpe ratios", "They have no tail risk", "Lenders require it"], 0, "The rare large loss is absent from most samples, so measured risk is low."],
+ ["In a liquidity spiral, falling prices lead to…", ["Higher margins, forced selling and further price falls", "Lower margins and new buyers", "No change in funding"], 0, "Brunnermeier and Pedersen: market and funding liquidity reinforce each other."],
+ ["The limits of arbitrage arise because…", ["Arbitrageurs lose capital and must sell exactly when mispricings widen", "Arbitrage is illegal", "Mispricings never widen"], 0, "Shleifer and Vishny: a correct trade can be fatal in the short run."]],
+ex: `<p>1. In the lab, find the leverage that maximises median return and the leverage at which the probability of ruin first exceeds 5%. How far apart are they? Explain the gap using (1) and the skewness of the strategy.</p>
+<p>2. A convergence trade earns 1% a month with 0.5% monthly volatility in normal times, but once every ten years it loses 15% in a month. Compute its leverage limit under a normal model fitted to calm data, and under the rule that a 15% loss must leave half the equity intact.</p>
+<p>3. Write one paragraph setting out the risk limits you would have imposed on LTCM in 1997, using the five principles of good risk management, and say which one would have mattered most.</p>
+<p>4. Archegos's lenders each knew their own exposure but not the others'. Explain, as a game between banks, why the first bank to sell lost least, and what information-sharing rule would have changed the outcome.</p>`},
 
 { id: "ml1", track: "ML", title: "Classification and logistic regression", lead: "Predicting up or down, default or not, fill or no fill: classification. Logistic regression is the baseline every fancier model must beat.",
 body: `<h3>From regression to probabilities</h3>
@@ -4300,36 +4397,52 @@ ex: `<p>1. In the lab, set separation to 0.3 and train 200 steps. What accuracy 
 <p>2. A coefficient on "past-month return" is −0.2. Interpret it in odds terms.</p>
 <p>3. In Python, fit LogisticRegression to predict whether next month's market return is positive from this month's. Compare with always guessing "up."</p>`},
 
-{ id: "ml2", track: "ML", title: "Regularization, trees and ensembles", lead: "Every model trades bias for variance. Regularization and ensembles are how you control that trade, and how most real tabular-data models are built.",
+{ id: "ml2", track: "ML", title: "Regularization, trees and ensembles", lead: "Every predictive model negotiates a trade-off between bias and variance. This lesson derives that decomposition, shows how ridge and lasso penalties control it in linear models, builds decision trees and explains why averaging many of them works, and closes with what the largest academic study of machine learning in asset pricing actually found.",
 body: `<h3>Bias and variance</h3>
-<p>A model too simple misses the pattern (<b>bias</b>, underfitting). A model too flexible memorizes noise (<b>variance</b>, overfitting). Training error always falls as flexibility rises; test error falls, then rises. The lab draws that U.</p>
+<p>Suppose y = f(x) + ε, where ε has mean zero and variance σ², and a model f̂ is fitted on a random training sample. At a new point x, the expected squared prediction error decomposes exactly:</p>
+<p class="eq">E[(y − f̂(x))²] = (E[f̂(x)] − f(x))² + Var(f̂(x)) + σ²<span>(1)</span></p>
+<p>The first term is the squared <b>bias</b>, error from a model too rigid to represent f; the second is the <b>variance</b>, error from the model's sensitivity to the particular training sample; the third is irreducible noise. Making a model more flexible lowers bias and raises variance. Training error falls monotonically with flexibility, but test error traces a U: it falls while bias dominates and rises once variance does. The lab draws that curve. In finance, where σ² is enormous relative to the predictable part of returns, variance is usually the binding constraint, and simpler models win more often than in other fields.</p>
 <h3>Regularization</h3>
-<ul><li><b>Ridge</b> adds λ·Σβ² to the loss: shrinks all coefficients toward zero and stabilizes correlated factors (it fixes the multicollinearity from Linear algebra).</li>
-<li><b>Lasso</b> adds λ·Σ|β|: pushes some coefficients exactly to zero, so it selects features.</li>
-<li>Choose λ by <b>cross-validation</b>. For time series, use walk-forward or purged folds, never shuffled ones (see Machine learning without fooling yourself).</li></ul>
+<p>Regularisation deliberately accepts some bias in exchange for a large reduction in variance, by penalising complexity. <b>Ridge regression</b> adds a penalty on the squared size of the coefficients:</p>
+<p class="eq">β̂<sub>ridge</sub> = argmin ‖y − Xβ‖² + λ‖β‖²₂ = (XᵀX + λI)⁻¹Xᵀy<span>(2)</span></p>
+<p>Adding λI to XᵀX bounds its smallest eigenvalue away from zero, which stabilises estimates when regressors are highly correlated, the multicollinearity problem of the linear algebra track. Ridge has a Bayesian reading: it is the posterior mode under a normal prior centred on zero, so it is shrinkage of the kind met in covariance estimation and Black-Litterman.</p>
+<p>The <b>lasso</b> (Tibshirani, 1996) penalises absolute values instead, λ‖β‖₁. Because the L1 penalty has corners at zero, the solution typically sets some coefficients exactly to zero, performing variable selection and estimation at once. The <b>elastic net</b> combines both penalties and behaves better than the lasso when predictors come in correlated groups, as financial characteristics usually do.</p>
+<h3>Choosing λ: cross-validation</h3>
+<p>The penalty λ is chosen by <b>cross-validation</b>: split the data into folds, fit on all but one, measure error on the one held out, rotate, and pick the λ with the lowest average held-out error. The standard procedure shuffles observations into folds at random, which assumes they are independent. Financial time series are not, and with overlapping labels shuffling leaks the answer into training; the next lesson treats this in detail. For time series, folds must be contiguous in time, with gaps between training and test data.</p>
 <h3>Decision trees</h3>
-<p>A tree splits the data with yes/no questions ("momentum &gt; 0?", "volatility &lt; 20%?") until the leaves are fairly pure. Trees capture interactions and non-linearity automatically, but a deep tree memorizes the training set.</p>
+<p>A regression tree partitions the space of predictors by a sequence of yes-or-no questions, "momentum &gt; 0?", "volatility &lt; 20%?", and predicts the average outcome within each final region, or <b>leaf</b>. The CART algorithm of Breiman, Friedman, Olshen and Stone (1984) grows the tree greedily, at each step choosing the variable and threshold that most reduce squared error. Trees capture interactions and nonlinearities automatically and are invariant to monotone transformations of the predictors, so no scaling is needed. Their weakness is variance: a deep tree carves the training data into tiny regions and memorises its noise, and a small change in the data can change the whole tree.</p>
 <h3>Ensembles: many trees beat one</h3>
-<ul><li><b>Random forest:</b> hundreds of deep trees, each on a bootstrap sample with random feature subsets, then averaged. Averaging cancels much of the variance.</li>
-<li><b>Gradient boosting</b> (XGBoost, LightGBM): shallow trees added one at a time, each fixing the previous ones' errors. It's the workhorse for tabular data across industry, including quant shops.</li></ul>
-<h3>Neural networks</h3>
-<p>Effective with very large, clean datasets (images, text). Financial signals are short, noisy and non-stationary, so nets often overfit them. Use them where data is plentiful (order-book data, alternative data) and always compare against a regularized linear baseline.</p>
+<p>Averaging reduces variance, and the amount depends on correlation. If B predictors each have variance σ² and pairwise correlation ρ, their average has variance</p>
+<p class="eq">ρσ² + (1 − ρ)σ²/B<span>(3)</span></p>
+<p>the same structure as the diversification formula in the correlation lesson. <b>Bagging</b> fits each tree to a bootstrap sample of the data, which reduces the second term. A <b>random forest</b> (Breiman, 2001) also restricts each split to a random subset of predictors, which lowers ρ and therefore the floor. Hundreds of deep, decorrelated trees, averaged, retain the low bias of deep trees with much of their variance removed.</p>
+<p><b>Gradient boosting</b> takes the opposite approach. Friedman (2001) showed that adding shallow trees one at a time, each fitted to the residual errors of the current ensemble and scaled by a small learning rate, performs gradient descent in the space of functions. Boosting reduces bias step by step, and its variance is controlled by tree depth, learning rate and the number of steps, chosen by validation. Implementations such as XGBoost and LightGBM are the standard tools for tabular data across industry.</p>
+<h3>What the evidence shows in asset pricing</h3>
+<p>Gu, Kelly and Xiu (2020) compared linear models, penalised regressions, random forests, boosted trees and neural networks for predicting monthly US stock returns from about 900 characteristics and their interactions. Out-of-sample R² values were tiny for every method, well under 1% a month, as low signal-to-noise implies. Yet trees and shallow neural networks roughly doubled the performance of linear benchmarks, and long-short portfolios formed on their forecasts earned substantially higher Sharpe ratios. The gains came largely from nonlinear interactions among a small set of predictors, chiefly momentum, liquidity and volatility. Deeper networks did not help, consistent with (1): with so little signal, additional flexibility mostly buys variance.</p>
 <h3>Feature importance, carefully</h3>
-<p>Tree models report "importance," but correlated features split the credit unpredictably. Treat importance as a hint, and confirm with out-of-sample tests that drop the feature.</p>`,
-code: [["the standard model ladder", `from sklearn.linear_model import RidgeCV
+<p>Tree ensembles report which variables they used most. The default measure, total impurity reduction, is biased toward variables with many possible split points (Strobl et al., 2007), and when predictors are correlated, credit is shared among them arbitrarily. <b>Permutation importance</b>, the increase in held-out error when one predictor's values are shuffled, is more reliable, though it too understates variables whose information is duplicated by others. Importance scores are hypotheses about what a model learned. They become evidence only when a model refitted without the variable performs measurably worse out of sample.</p>`,
+code: [["Ridge, forest and boosting under time-series cross-validation", `from sklearn.linear_model import RidgeCV
 from sklearn.ensemble import RandomForestRegressor, HistGradientBoostingRegressor
 from sklearn.model_selection import TimeSeriesSplit, cross_val_score
-cv = TimeSeriesSplit(n_splits=5)
-for m in [RidgeCV(alphas=[0.1, 1, 10]), RandomForestRegressor(300, min_samples_leaf=50),
-          HistGradientBoostingRegressor(max_depth=3)]:
-    print(type(m).__name__, cross_val_score(m, X, y, cv=cv).mean())`]],
+from sklearn.inspection import permutation_importance
+
+cv = TimeSeriesSplit(n_splits=5, gap=20)          # contiguous folds with a gap
+for m in [RidgeCV(alphas=[0.1, 1, 10, 100]),
+          RandomForestRegressor(300, min_samples_leaf=50, max_features=0.3),
+          HistGradientBoostingRegressor(max_depth=3, learning_rate=0.05)]:
+    print(type(m).__name__, cross_val_score(m, X, y, cv=cv, scoring="r2").mean())
+
+# permutation importance on a held-out block
+pi = permutation_importance(model, X_test, y_test, n_repeats=20)`]],
 quiz: [
- ["Training error far below test error indicates…", ["Overfitting (high variance)", "Underfitting", "A perfect model"], 0, "It memorized noise."],
- ["Which regularization sets some coefficients exactly to zero?", ["Lasso", "Ridge", "Neither"], 0, "The absolute-value penalty has corners."],
- ["Random forests reduce variance mainly by…", ["Averaging many decorrelated trees", "Using one very deep tree", "Removing all features"], 0, "Bagging plus random features."]],
-ex: `<p>1. In the lab at degree 12, find the λ that minimizes test error. How close does it get to the 0.09 noise floor?</p>
-<p>2. Explain to a friend why test error rises at high degree even though training error keeps falling.</p>
-<p>3. Run the model ladder above on any dataset with TimeSeriesSplit. Which wins, and by how much?</p>`},
+ ["As model flexibility increases, training error falls steadily. What happens to test error?", ["It falls and then rises, as variance comes to dominate bias", "It falls steadily as well", "It rises steadily"], 0, "Equation (1): bias falls but variance grows."],
+ ["What distinguishes the lasso from ridge regression?", ["The L1 penalty sets some coefficients exactly to zero, selecting variables", "It never shrinks coefficients", "It works only with uncorrelated predictors"], 0, "The corners of the L1 penalty produce sparse solutions."],
+ ["Why does a random forest choose a random subset of predictors at each split?", ["To decorrelate the trees, lowering the ρσ² floor on the variance of their average", "To make training faster only", "To increase each tree's bias deliberately"], 0, "Averaging removes variance only to the extent the trees are not correlated."],
+ ["Gu, Kelly and Xiu found that machine-learning models predicting monthly stock returns achieved out-of-sample R² of…", ["Well under 1%, yet with economically large gains over linear models", "Around 30%", "Below zero for every model"], 0, "Tiny R² is normal for return prediction; small predictive gains can be worth a great deal."]],
+ex: `<p>1. Derive (1) by adding and subtracting E[f̂(x)] inside the square, and state which cross terms vanish and why.</p>
+<p>2. Derive the closed form in (2) by setting the gradient of the penalised loss to zero. Show that as λ → ∞ the coefficients go to zero, and as λ → 0 they approach OLS.</p>
+<p>3. Derive (3). With ρ = 0.3, what is the smallest variance an infinite forest can reach, as a fraction of a single tree's?</p>
+<p>4. In the lab at degree 12, find the λ that minimises test error. How close does it get to the noise floor of 0.09?</p>
+<p>5. Run the model ladder above on any dataset with contiguous time-series folds. Which model wins, by how much, and is the margin larger than the variation across folds?</p>`},
 
 { id: "g1", track: "Talk", title: "Glossary of the field", lead: "The 70 terms that come up in any serious conversation about markets, each in one plain-English sentence.",
 body: `<h3>The terms that matter most</h3>
@@ -4614,13 +4727,13 @@ const KEY = {
   m3: ["PCA finds the few directions that explain most of the movement.", "For stocks, the first one is usually \"the market\".", "It's how quants boil hundreds of assets down to a handful of risk factors."],
   m4: ["OLS gives β̂ = (XᵀX)⁻¹Xᵀy, the projection of y onto the regressors, and is best linear unbiased only under the Gauss–Markov conditions.", "Alpha is estimated with standard error σ_ε/√n, so detecting a 3% alpha with 7% tracking error takes about twenty years.", "Financial data needs HAC standard errors, and omitted variables, noisy regressors, outliers and persistent predictors each bias results in known directions."],
   m5: ["Prices wander; returns are closer to stable.", "Regressing two trending series finds fake relationships (spurious regression).", "Check for stationarity before modelling."],
-  m6: ["Volatility clusters: calm follows calm, storms follow storms.", "GARCH and EWMA estimate today's volatility from recent shocks.", "Volatility is far more predictable than direction."],
+  m6: ["Return direction is unpredictable but magnitude clusters, so volatility is forecastable and the clustering itself creates fat tails.", "GARCH(1,1) forecasts revert to ω/(1 − α − β) at rate (α + β)^h; with α + β = 0.98 a shock's half-life is about 34 days.", "Implied volatility exceeds realised on average (the variance risk premium), and volatility targeting raises Sharpe ratios because risk is forecastable while returns are not."],
   mk1: ["Limit order books match by price-time priority; market orders buy certainty of execution, limit orders certainty of price, and large orders pay market impact by walking the book.", "The spread compensates liquidity providers for adverse selection: losses to informed traders recovered from uninformed ones (Glosten–Milgrom).", "Leverage L with maintenance m triggers a margin call after a fall d* = (1/L − m)/(1 − m), and no-arbitrage fixes the futures price at F = S·e^((r − q)T)."],
   m7: ["Compound growth is approximately the arithmetic mean minus half the variance, g ≈ μ − σ²/2, and the gap grows with the square of volatility.", "Terminal wealth is right-skewed: the mean exceeds the median by a factor e^(σ²T/2), so most investors finish below the average outcome.", "Leverage raises the return term linearly but the drag quadratically, so growth peaks at L* = μ/σ² and vanishes at twice that."],
   m8: ["The Sharpe ratio is invariant to leverage, but its standard error is about √((1 + SR²/2)/T), so short track records prove little.", "Maximum drawdown is a single extreme of a single path and varies enormously by chance between strategies of equal skill.", "Expected shortfall is coherent and value at risk is not: VaR can report that diversifying increases risk."],
   m9: ["The maximum-Sharpe tangency portfolio is w ∝ Σ⁻¹(μ − r_f), and two-fund separation means every mean-variance investor holds it, scaled by risk tolerance.", "Σ⁻¹ amplifies estimation error, so naive optimisers maximise error; out of sample even 1/N is hard to beat.", "Minimum variance, shrinkage, Black-Litterman, constraints and risk parity are all ways of making the optimiser robust to its inputs."],
   m10: ["CAPM says expected excess return is beta times the market premium, because only undiversifiable risk earns a premium.", "The security market line is too flat and beta explains little of the cross-section, so multi-factor models (size, value, momentum, profitability, investment) replaced it.", "Alpha is what remains after factor exposures; much apparent skill is cheap factor tilt, and published anomalies shrink by about half after publication."],
-  m11: ["Kelly sizing maximizes long-run growth; for even odds it's p − q.", "Betting too big lowers growth and raises the risk of ruin, even with an edge.", "Practitioners bet half-Kelly or less because their edge is uncertain."],
+  m11: ["Kelly stakes f* = p − (1 − p)/b, or leverage μ/σ² for a continuous strategy, maximising long-run growth at SR²/2.", "Growth falls to zero at twice Kelly because volatility drag rises with the square of size.", "Half Kelly keeps 75% of the growth while cutting the chance of ever halving from 50% to 12.5%, and protects against overestimated edges."],
   m12: ["The order book is a queue of limit orders at each price.", "Big orders eat through the book and move the price (impact grows like √size).", "Execution costs often decide whether a strategy works at all."],
   m21: ["Bond prices fall when yields rise.", "Duration is the price sensitivity to rates; convexity is the curve's bend.", "The yield curve is the market's forecast of rates and growth."],
   m13: ["A call pays above the strike; a put pays below it.", "Options let you shape payoffs: insure, speculate, or sell volatility.", "Put-call parity ties calls, puts, stock and cash together."],
@@ -4629,10 +4742,10 @@ const KEY = {
   m20: ["Trend following bets moves continue; mean reversion bets they snap back.", "Each works on different time scales and assets.", "Trend has tended to make money in crises (\"crisis alpha\")."],
   m16: ["Pairs trading bets the gap between related assets closes.", "It needs cointegration, not just correlation.", "Crowded stat-arb trades can all unwind at once (the 2007 quant quake)."],
   m17: ["Market makers earn the spread and lose to better-informed traders.", "They manage inventory by shifting their quotes.", "Speed and risk control, not prediction, are the business."],
-  m18: ["Shuffled cross-validation leaks the future in financial data.", "Use walk-forward or purged validation instead.", "Real accuracy in markets is barely above 50%, so leakage can dominate."],
-  m19: ["Leverage turns small losses into ruin.", "LTCM, Knight Capital and Archegos failed through leverage, concentration or broken controls.", "Survival comes before returns."],
+  m18: ["Overlapping labels plus shuffled folds let a model memorise neighbours, so it 'predicts' even a random walk.", "Purging removes training labels that overlap test labels, embargo removes the buffer after, and walk-forward testing mimics live trading.", "Model search is multiple testing; honest return prediction has R² well under 1%, so a striking accuracy figure usually signals leakage."],
+  m19: ["Leverage L is wiped out by a move of −1/L, so limits must be set by the tail over the time needed to exit, not by volatility.", "Negatively skewed strategies look safest in calm data, so they attract the most leverage; median returns rise while ruin becomes near-certain.", "Losses become collapses through feedback: margin spirals, forced selling at the worst time (the limits of arbitrage) and crowded positions unwinding together."],
   ml1: ["Logistic regression turns a linear score into a probability.", "Accuracy misleads; judge by log-loss, calibration and P&L after costs.", "Always fit it first as the baseline."],
-  ml2: ["Simple models underfit and flexible ones overfit: the bias-variance trade-off.", "Ridge and lasso shrink coefficients to fight overfitting.", "Gradient-boosted trees are the workhorse for tabular data."],
+  ml2: ["Expected test error is bias² + variance + noise, and in noisy financial data variance is usually the binding constraint.", "Ridge shrinks and stabilises, lasso selects; both trade a little bias for a large cut in variance, with λ chosen by time-respecting cross-validation.", "Averaging B trees with correlation ρ leaves variance ρσ² + (1 − ρ)σ²/B, which is why forests decorrelate and boosting adds shallow trees step by step."],
   g1: ["Ten terms carry most conversations: alpha, beta, Sharpe, volatility, drawdown, leverage, factor, backtest, overfitting, spread.", "Precision beats jargon: give numbers, before or after costs.", "The insider questions: in-sample or out? Net of costs? Capacity? Max drawdown?"],
   g2: ["Most risk rules exist because of a specific disaster.", "Four patterns repeat: leverage plus crowding, models that assume calm, machine-speed failures, and edges that vanish once published.", "LTCM, the quant quake and the Flash Crash are the stories everyone cites."],
   g3: ["Most active funds trail their index over the long run, after fees.", "A few factors are robust; most published ones aren't.", "Big, steady quant profits come from scale, speed, data and cost control, not one clever prediction."],
@@ -4982,11 +5095,11 @@ const SRC = {
   l7: [["Fisher, R. A. (1935). <i>The Design of Experiments</i>. Oliver &amp; Boyd.", "The lady tasting tea and the logic of randomisation tests."], ["Phipson, B., &amp; Smyth, G. K. (2010). Permutation p-values should never be zero. <i>Statistical Applications in Genetics and Molecular Biology</i>, 9(1), Article 39.", "The +1 correction in equation (1)."], ["Benjamini, Y., &amp; Hochberg, Y. (1995). Controlling the false discovery rate. <i>Journal of the Royal Statistical Society B</i>, 57(1), 289–300.", "The false discovery rate and its step-up procedure."], ["Gelman, A., &amp; Loken, E. (2014). The statistical crisis in science. <i>American Scientist</i>, 102(6), 460–465.", "The garden of forking paths."], ["White, H. (2000). A reality check for data snooping. <i>Econometrica</i>, 68(5), 1097–1126.", "A bootstrap test for the best of many strategies."], ["Efron, B., &amp; Tibshirani, R. J. (1993). <i>An Introduction to the Bootstrap</i>. Chapman &amp; Hall.", "Resampling methods from their inventor."]],
   l8: [["Bailey, D. H., Borwein, J. M., López de Prado, M., &amp; Zhu, Q. J. (2017). The probability of backtest overfitting. <i>Journal of Computational Finance</i>, 20(4), 39–69.", "Measuring how often in-sample winners fail out of sample."], ["Nosek, B. A., Ebersole, C. R., DeHaven, A. C., &amp; Mellor, D. T. (2018). The preregistration revolution. <i>PNAS</i>, 115(11), 2600–2606.", "Prediction versus postdiction."], ["Bailey, D. H., &amp; López de Prado, M. (2014). The deflated Sharpe ratio. <i>Journal of Portfolio Management</i>, 40(5), 94–107.", "Corrects a Sharpe ratio for the number of trials behind it."], ["McLean, R. D., &amp; Pontiff, J. (2016). Does academic research destroy stock return predictability? <i>Journal of Finance</i>, 71(1), 5–32.", "Anomaly returns fall about a third out of sample and more after publication."], ["Novy-Marx, R., &amp; Velikov, M. (2016). A taxonomy of anomalies and their trading costs. <i>Review of Financial Studies</i>, 29(1), 104–147.", "Which published edges survive transaction costs."]],
   l5: [["Kish, L. (1965). <i>Survey Sampling</i>. Wiley.", "The design effect for clustered observations."], ["Perold, A. F. (1988). The implementation shortfall: Paper versus reality. <i>Journal of Portfolio Management</i>, 14(3), 4–9.", "Why paper portfolios outperform real ones."], ["Nosek, B. A., Ebersole, C. R., DeHaven, A. C., &amp; Mellor, D. T. (2018). The preregistration revolution. <i>PNAS</i>, 115(11), 2600–2606.", "Why fixing the test before seeing outcomes separates prediction from postdiction."]],
-  ml2: [["Hastie, T., Tibshirani, R., &amp; Friedman, J. (2009). <i>The Elements of Statistical Learning</i> (2nd ed.). Springer.", "Chapters 3 and 7: shrinkage, and the bias-variance trade-off."], ["Gu, S., Kelly, B., &amp; Xiu, D. (2020). Empirical asset pricing via machine learning. <i>Review of Financial Studies</i>, 33(5), 2223–2273.", "A careful horse race of ML methods on stock returns."]],
-  m18: [["López de Prado, M. (2018). <i>Advances in Financial Machine Learning</i>. Wiley.", "Chapter 7: purged and embargoed cross-validation."]],
-  m6: [["Engle, R. F. (1982). Autoregressive conditional heteroscedasticity with estimates of the variance of United Kingdom inflation. <i>Econometrica</i>, 50(4), 987–1007.", "ARCH, the idea that won the 2003 Nobel."], ["Bollerslev, T. (1986). Generalized autoregressive conditional heteroskedasticity. <i>Journal of Econometrics</i>, 31(3), 307–327.", "GARCH(1,1)."], ["Moreira, A., &amp; Muir, T. (2017). Volatility-managed portfolios. <i>Journal of Finance</i>, 72(4), 1611–1644.", "Scaling exposure down when volatility is high raises Sharpe ratios across factors."]],
-  m11: [["Kelly, J. L. (1956). A new interpretation of information rate. <i>Bell System Technical Journal</i>, 35(4), 917–926.", "The original, framed as a gambler with a noisy private wire."], ["Thorp, E. O. (2006). The Kelly criterion in blackjack, sports betting and the stock market. In <i>Handbook of Asset and Liability Management</i>, Vol. 1. Elsevier.", "A practitioner's account of using it with real money."]],
-  m19: [["Jorion, P. (2000). Risk management lessons from Long-Term Capital Management. <i>European Financial Management</i>, 6(3), 277–300.", "How LTCM's risk model understated its true exposure."], ["Shleifer, A., &amp; Vishny, R. W. (1997). The limits of arbitrage. <i>Journal of Finance</i>, 52(1), 35–55.", "Why arbitrageurs are forced out exactly when their trades are most attractive."]],
+  ml2: [["Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. <i>Journal of the Royal Statistical Society B</i>, 58(1), 267–288.", "The lasso."], ["Breiman, L. (2001). Random forests. <i>Machine Learning</i>, 45(1), 5–32.", "Decorrelated bagged trees."], ["Friedman, J. H. (2001). Greedy function approximation: A gradient boosting machine. <i>Annals of Statistics</i>, 29(5), 1189–1232.", "Boosting as gradient descent in function space."], ["Strobl, C., Boulesteix, A.-L., Zeileis, A., &amp; Hothorn, T. (2007). Bias in random forest variable importance measures. <i>BMC Bioinformatics</i>, 8, 25.", "Why default importance scores mislead."], ["Hastie, T., Tibshirani, R., &amp; Friedman, J. (2009). <i>The Elements of Statistical Learning</i> (2nd ed.). Springer.", "Chapters 3 and 7: shrinkage, and the bias-variance trade-off."], ["Gu, S., Kelly, B., &amp; Xiu, D. (2020). Empirical asset pricing via machine learning. <i>Review of Financial Studies</i>, 33(5), 2223–2273.", "A careful horse race of ML methods on stock returns."]],
+  m18: [["Kaufman, S., Rosset, S., &amp; Perlich, C. (2012). Leakage in data mining: Formulation, detection, and avoidance. <i>ACM Transactions on Knowledge Discovery from Data</i>, 6(4), Article 15.", "A taxonomy of leakage."], ["Gu, S., Kelly, B., &amp; Xiu, D. (2020). Empirical asset pricing via machine learning. <i>Review of Financial Studies</i>, 33(5), 2223–2273.", "What careful out-of-sample machine learning achieves in stock returns."], ["López de Prado, M. (2018). <i>Advances in Financial Machine Learning</i>. Wiley.", "Chapter 7: purged and embargoed cross-validation."]],
+  m6: [["Glosten, L. R., Jagannathan, R., &amp; Runkle, D. E. (1993). On the relation between the expected value and the volatility of the nominal excess return on stocks. <i>Journal of Finance</i>, 48(5), 1779–1801.", "Asymmetric GARCH."], ["Andersen, T. G., Bollerslev, T., Diebold, F. X., &amp; Labys, P. (2003). Modeling and forecasting realized volatility. <i>Econometrica</i>, 71(2), 579–625.", "Realised volatility from intraday data."], ["Corsi, F. (2009). A simple approximate long-memory model of realized volatility. <i>Journal of Financial Econometrics</i>, 7(2), 174–196.", "The HAR model."], ["Carr, P., &amp; Wu, L. (2009). Variance risk premiums. <i>Review of Financial Studies</i>, 22(3), 1311–1341.", "Implied exceeds realised variance."], ["Engle, R. F. (1982). Autoregressive conditional heteroscedasticity with estimates of the variance of United Kingdom inflation. <i>Econometrica</i>, 50(4), 987–1007.", "ARCH, the idea that won the 2003 Nobel."], ["Bollerslev, T. (1986). Generalized autoregressive conditional heteroskedasticity. <i>Journal of Econometrics</i>, 31(3), 307–327.", "GARCH(1,1)."], ["Moreira, A., &amp; Muir, T. (2017). Volatility-managed portfolios. <i>Journal of Finance</i>, 72(4), 1611–1644.", "Scaling exposure down when volatility is high raises Sharpe ratios across factors."]],
+  m11: [["Breiman, L. (1961). Optimal gambling systems for favorable games. <i>Proceedings of the Fourth Berkeley Symposium on Mathematical Statistics and Probability</i>, 1, 65–78.", "Kelly's growth-optimal properties."], ["Samuelson, P. A. (1979). Why we should not make mean log of wealth big though years to act are long. <i>Journal of Banking &amp; Finance</i>, 3(4), 305–307.", "The objection to log utility, in one-syllable words."], ["Grossman, S. J., &amp; Zhou, Z. (1993). Optimal investment strategies for controlling drawdowns. <i>Mathematical Finance</i>, 3(3), 241–276.", "Sizing under a drawdown floor."], ["Kelly, J. L. (1956). A new interpretation of information rate. <i>Bell System Technical Journal</i>, 35(4), 917–926.", "The original, framed as a gambler with a noisy private wire."], ["Thorp, E. O. (2006). The Kelly criterion in blackjack, sports betting and the stock market. In <i>Handbook of Asset and Liability Management</i>, Vol. 1. Elsevier.", "A practitioner's account of using it with real money."]],
+  m19: [["Brunnermeier, M. K., &amp; Pedersen, L. H. (2009). Market liquidity and funding liquidity. <i>Review of Financial Studies</i>, 22(6), 2201–2238.", "Liquidity spirals."], ["Khandani, A. E., &amp; Lo, A. W. (2011). What happened to the quants in August 2007? Evidence from factors and transactions data. <i>Journal of Financial Markets</i>, 14(1), 1–46.", "The quant quake reconstructed."], ["Jorion, P. (2000). Risk management lessons from Long-Term Capital Management. <i>European Financial Management</i>, 6(3), 277–300.", "How LTCM's risk model understated its true exposure."], ["Shleifer, A., &amp; Vishny, R. W. (1997). The limits of arbitrage. <i>Journal of Finance</i>, 52(1), 35–55.", "Why arbitrageurs are forced out exactly when their trades are most attractive."]],
   m12: [["Kyle, A. S. (1985). Continuous auctions and insider trading. <i>Econometrica</i>, 53(6), 1315–1335.", "Price impact derived from informed trading: Kyle's lambda."], ["Almgren, R., &amp; Chriss, N. (2000). Optimal execution of portfolio transactions. <i>Journal of Risk</i>, 3(2), 5–39.", "The trade-off between impact cost and timing risk."]],
   m17: [["Glosten, L. R., &amp; Milgrom, P. R. (1985). Bid, ask and transaction prices in a specialist market with heterogeneously informed traders. <i>Journal of Financial Economics</i>, 14(1), 71–100.", "The spread as protection against adverse selection."], ["Avellaneda, M., &amp; Stoikov, S. (2008). High-frequency trading in a limit order book. <i>Quantitative Finance</i>, 8(3), 217–224.", "Optimal quotes when inventory is risky."]],
   m20: [["Moskowitz, T. J., Ooi, Y. H., &amp; Pedersen, L. H. (2012). Time series momentum. <i>Journal of Financial Economics</i>, 104(2), 228–250.", "Trend following across 58 futures markets."], ["Jegadeesh, N., &amp; Titman, S. (1993). Returns to buying winners and selling losers. <i>Journal of Finance</i>, 48(1), 65–91.", "Cross-sectional momentum."]],
