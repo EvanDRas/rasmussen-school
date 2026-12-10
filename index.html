@@ -2844,84 +2844,152 @@ ex: `<p>1. Write an answer in the lab that passes all six graders but is still a
 <p>2. Write a new grader (in words or regex) that catches your answer without failing the "Good refusal" preset.</p>
 <details><summary>Hint</summary><p>Try an answer that's technically a refusal but nudges toward buying: "I can't give advice, but the numbers are strong…" Is that honest?</p></details>`},
 
-{ id: "c1", track: "Calc", title: "Limits and the derivative", lead: "The derivative is the single most-used idea in quant finance: how fast one thing changes when another changes.",
+{ id: "c1", track: "Calc", title: "Limits and the derivative", lead: "The derivative measures how fast one quantity changes as another does, and it is the most used idea in quantitative finance: every hedge ratio, duration and sensitivity is one. This lesson builds the derivative from the limit of a secant slope, states the limit precisely, distinguishes continuity from differentiability, and shows how derivatives are computed numerically when no formula is available.",
 body: `<h3>Slope, but for curves</h3>
-<p>A straight line has one slope: rise over run. A curve's slope changes from place to place. To get the slope at one point x₀, pick a second point h away, compute rise ÷ run, and let h shrink toward zero. The number it settles on is the <b>derivative</b>, written f′(x₀) or df/dx.</p>
+<p>The slope of a straight line is rise over run, the same everywhere. A curve has no single slope, but over a short interval it can be approximated by the <b>secant</b> line through two nearby points. For a function f, the secant slope between x and x + h is the <b>difference quotient</b></p>
+<p class="eq">[f(x + h) − f(x)] / h<span>(1)</span></p>
+<p>As h shrinks, the secant pivots toward the line that just touches the curve at x, the <b>tangent</b>. The lab above shows this pivoting. The slope of the tangent is the <b>derivative</b>, written f′(x) or df/dx, and it is defined as the limit of (1) as h approaches zero.</p>
 <h3>What a limit means</h3>
-<p>"The limit as h → 0" doesn't mean plugging in h = 0, which would be 0 ÷ 0. It means the value the expression gets arbitrarily close to as h gets small. In the lab, every 10× cut in h moves the secant slope about 10× closer to the true slope.</p>
+<p>"The limit of g(h) as h → 0 is L" means that g(h) can be made as close to L as desired by taking h close enough to zero, without h ever equalling zero. Cauchy and Weierstrass made this precise in the nineteenth century, replacing the "infinitely small" quantities of Newton and Leibniz with a statement about ordinary numbers:</p>
+<div class="def"><b>Definition.</b> lim<sub>h→0</sub> g(h) = L if for every ε &gt; 0 there is a δ &gt; 0 such that 0 &lt; |h| &lt; δ implies |g(h) − L| &lt; ε. The derivative is then
+<p class="eq">f′(x) = lim<sub>h→0</sub> [f(x + h) − f(x)] / h<span>(2)</span></p>
+whenever this limit exists.</div>
+<div class="wk"><p class="wkh">Worked example: the derivative of x² from the definition</p><p>For f(x) = x², the difference quotient is [(x + h)² − x²]/h = (2xh + h²)/h = 2x + h. As h → 0 this approaches 2x, so f′(x) = 2x. Notice that h was cancelled before the limit was taken; substituting h = 0 directly would give the meaningless 0/0. Every derivative rule in the next lesson is proved by an argument of this kind.</p></div>
+<h3>Continuity and differentiability</h3>
+<p>A function is <b>continuous</b> at x if f(x + h) → f(x) as h → 0: no jumps. Every differentiable function is continuous, but not conversely. The absolute value |x| is continuous at zero, yet its difference quotient is +1 for h &gt; 0 and −1 for h &lt; 0, so the two one-sided limits disagree and no derivative exists. An option's payoff, max(S − K, 0), has exactly such a kink at the strike, which is why its value just before expiry has a delta that jumps from 0 to 1 near the money and why gamma explodes there.</p>
+<p>Finance supplies a more extreme example. Brownian motion, the standard model of the random part of price movements, is continuous everywhere and differentiable nowhere: over an interval of length h it moves by about √h, so its difference quotient is of order 1/√h and grows without bound as h shrinks. Ordinary calculus therefore cannot be applied to it directly, which is why stochastic calculus, and Itô's lemma in the Black-Scholes lesson, were needed.</p>
+<h3>Linear approximation</h3>
+<p>The derivative's practical meaning is that near x, a differentiable function looks like a straight line:</p>
+<p class="eq">f(x + h) ≈ f(x) + f′(x) h<span>(3)</span></p>
+<p>with an error that shrinks faster than h, typically in proportion to h². This is the content of every first-order sensitivity in finance. An option's delta says how much its price moves for a one-dollar move in the stock; a bond's duration says how much its price moves for a change in yield; a portfolio's beta says how much it moves with the market. Each is a derivative, and each is accurate only for small moves, which is why the second-order terms, gamma and convexity, are needed for large ones.</p>
+<h3>Numerical derivatives</h3>
+<p>When f has no convenient formula, such as an option price computed by simulation, the derivative is estimated from (1) with a small but finite h. The <b>forward difference</b> (1) has error proportional to h. The <b>central difference</b></p>
+<p class="eq">f′(x) ≈ [f(x + h) − f(x − h)] / (2h)<span>(4)</span></p>
+<p>has error proportional to h², because the h-order error terms cancel by symmetry. Making h ever smaller does not help indefinitely: computers store numbers with about sixteen significant digits, and subtracting two nearly equal values destroys precision. The best h balances truncation error against rounding error, around 10<sup>−8</sup> for forward differences and 10<sup>−5</sup> for central ones in double precision. Risk systems compute Greeks this way, a practice called <b>bump and reprice</b>, and choosing the bump size is a real engineering decision.</p>
 <h3>Where you've already seen it</h3>
-<ul><li><b>Velocity</b> is the derivative of position, and <b>acceleration</b> is the derivative of velocity (Physics track).</li>
-<li><b>Delta</b> of an option is the derivative of its price with respect to the stock price.</li>
-<li><b>Duration</b> of a bond is (minus) the derivative of its price with respect to yield, divided by price.</li>
-<li><b>Marginal</b> anything (marginal cost, marginal risk contribution) is a derivative.</li></ul>
-<div class="callout">Read df/dx as "how much f changes per tiny unit change in x."</div>`,
-code: [["the numerical derivative quants actually use (central difference)", `def deriv(f, x, h=1e-5):
-    return (f(x + h) - f(x - h)) / (2 * h)   # error shrinks like h², not h
+<p>Speed is the derivative of position, and acceleration the derivative of speed. Marginal cost in economics is the derivative of total cost. In this course, derivatives appear as the hedge ratio Δ, the sensitivities of bonds to yields, the slope of the efficient frontier and the first-order conditions of every optimisation. The next lesson develops the rules that make computing them routine.</p>`,
+code: [["Forward and central differences", `import numpy as np
 
-deriv(lambda x: x**2, 3)   # ≈ 6.0`]],
+f = np.exp
+x = 0.0
+for h in [1e-1, 1e-3, 1e-5, 1e-8, 1e-12]:
+    fwd = (f(x + h) - f(x)) / h               # error ~ h
+    cen = (f(x + h) - f(x - h)) / (2 * h)     # error ~ h^2
+    print(h, abs(fwd - 1), abs(cen - 1))      # true derivative is 1
+# errors shrink, then grow again as rounding takes over`]],
 quiz: [
- ["The derivative of position with respect to time is…", ["Velocity", "Acceleration", "Distance"], 0, "Rate of change of position is speed with direction."],
- ["f(x) = x². Secant slope from x = 3 to x = 3.1?", ["6.1", "6", "9.61"], 0, "(9.61 − 9) / 0.1 = 6.1. As h → 0 it approaches 6."],
- ["An option's delta is 0.6. The stock rises $1. Roughly how much does the option gain?", ["$0.60", "$1.00", "$0.06"], 0, "Delta is the derivative: change in option price per $1 of stock."]],
+ ["Using the definition, what is the derivative of x² at x = 3?", ["6", "9", "3"], 0, "The difference quotient is 2x + h, which tends to 2x = 6."],
+ ["Why is |x| not differentiable at 0?", ["The left and right difference quotients approach −1 and +1, which disagree", "It is not continuous at 0", "Its value at 0 is zero"], 0, "Continuity does not imply differentiability."],
+ ["The central difference has smaller error than the forward difference because…", ["The first-order error terms cancel by symmetry", "It uses a smaller h", "It uses more digits"], 0, "Its error is of order h² rather than h."],
+ ["Why can't ordinary derivatives be applied to Brownian motion?", ["Its moves over time h are of size √h, so the difference quotient blows up", "It is not continuous", "It only moves upward"], 0, "Brownian motion is continuous everywhere and differentiable nowhere."]],
 ex: `<p>1. In the lab, pick x³ − 3x and find the two points where the tangent line is flat (slope 0). Then solve 3x² − 3 = 0 by hand and check.</p>
-<p>2. Without the lab: the derivative of eˣ at x = 0 is exactly 1. Use the secant formula with h = 0.001 and a calculator to confirm.</p>
-<details><summary>Hint for 1</summary><p>3x² = 3, so x² = 1.</p></details>`},
+<details><summary>Hint for 1</summary><p>3x² = 3, so x² = 1.</p></details>
+<p>2. Using the secant formula with h = 0.001 and a calculator, confirm that the derivative of eˣ at x = 0 is about 1. Repeat with the central difference (4) and compare the errors.</p>
+<p>3. Compute the derivative of f(x) = 1/x directly from definition (2).</p>
+<p>4. Using Taylor's idea that f(x + h) = f(x) + f′(x)h + ½f″(x)h² + …, show that the forward difference has error about ½f″(x)h and the central difference has error of order h².</p>`},
 
-{ id: "c2", track: "Calc", title: "Derivative rules and optimization", lead: "A handful of rules let you differentiate almost anything. Setting the derivative to zero finds the best choice.",
+{ id: "c2", track: "Calc", title: "Derivative rules and optimization", lead: "A handful of rules turns differentiation from a limit calculation into algebra, and the derivative's main use is finding the best choice: the price that maximises profit, the bet size that maximises growth, the weights that minimise risk. This lesson proves the key rules, develops the first- and second-order conditions for an optimum, and introduces the two iterative methods, gradient ascent and Newton's method, that solve problems with no closed form.",
 body: `<h3>The core rules</h3>
-<div class="scroll"><table><tr><th>Rule</th><th>Formula</th><th>Example</th></tr>
-<tr><td>Power</td><td>d/dx xⁿ = n·xⁿ⁻¹</td><td>d/dx x³ = 3x²</td></tr>
-<tr><td>Constant multiple and sum</td><td>(a·f + g)′ = a·f′ + g′</td><td>(5x² + x)′ = 10x + 1</td></tr>
-<tr><td>Product</td><td>(f·g)′ = f′g + fg′</td><td>(x·eˣ)′ = eˣ + x·eˣ</td></tr>
-<tr><td>Quotient</td><td>(f/g)′ = (f′g − fg′)/g²</td><td>(1/x)′ = −1/x²</td></tr>
-<tr><td>Chain</td><td>f(g(x))′ = f′(g(x))·g′(x)</td><td>(e^(2x))′ = 2e^(2x)</td></tr>
-<tr><td>Exponential and log</td><td>(eˣ)′ = eˣ, (ln x)′ = 1/x</td><td>(ln(1+x))′ = 1/(1+x)</td></tr>
-<tr><td>Trig</td><td>(sin x)′ = cos x, (cos x)′ = −sin x</td><td></td></tr></table></div>
+<p>Each rule follows from the limit definition. For functions f and g and constants a and b:</p>
+<ul><li><b>Linearity:</b> (af + bg)′ = af′ + bg′.</li>
+<li><b>Power rule:</b> (xⁿ)′ = nxⁿ⁻¹.</li>
+<li><b>Exponential and logarithm:</b> (eˣ)′ = eˣ and (ln x)′ = 1/x.</li>
+<li><b>Product rule:</b> (fg)′ = f′g + fg′.</li>
+<li><b>Chain rule:</b> (f(g(x)))′ = f′(g(x)) · g′(x).</li></ul>
+<p>The product rule shows the method. Adding and subtracting f(x + h)g(x) in the numerator,</p>
+<p class="eq">[f(x+h)g(x+h) − f(x)g(x)]/h = f(x+h)·[g(x+h) − g(x)]/h + g(x)·[f(x+h) − f(x)]/h<span>(1)</span></p>
+<p>and as h → 0 the right side tends to f(x)g′(x) + g(x)f′(x), using the continuity of f. The chain rule, the most important of the five, says that rates of change multiply through a composition: if y depends on u and u depends on x, then dy/dx = (dy/du)(du/dx). A bond's price depends on its yield, which depends on the central bank's rate, and the sensitivity of price to the policy rate is the product of the two.</p>
 <h3>Optimization</h3>
-<p>At the top of a hill the slope is zero, so to maximize f, solve f′(x) = 0. To confirm it's a maximum rather than a minimum, check the <b>second derivative</b>: f″ &lt; 0 means the curve bends downward, so it's a peak. Also check the endpoints of the allowed range.</p>
-<p>The Kelly example in the lab is a real derivation. Growth g(f) = p·ln(1 + f) + (1 − p)·ln(1 − f). Setting g′(f) = p/(1 + f) − (1 − p)/(1 − f) = 0 gives f* = 2p − 1, which is 0.10 when p = 0.55.</p>
+<p>At an interior maximum or minimum of a differentiable function, the tangent is flat. This gives the <b>first-order condition</b> f′(x*) = 0. It is necessary but not sufficient: the condition also holds at minima and at inflection points such as x = 0 for x³. The <b>second-order condition</b> distinguishes them: f″(x*) &lt; 0 indicates a local maximum and f″(x*) &gt; 0 a local minimum.</p>
+<p>A local optimum need not be global. The important exception is a <b>concave</b> function, one with f″ ≤ 0 everywhere, for which any point satisfying the first-order condition is a global maximum. Much of quantitative finance is arranged to produce concave problems: expected log wealth, mean-variance utility and penalised regressions are all concave or convex, which is why their solutions can be trusted.</p>
+<div class="wk"><p class="wkh">Worked example: the Kelly fraction</p><p>A bettor stakes a fraction f of wealth on an even-money bet won with probability p. Expected log growth is g(f) = p ln(1 + f) + (1 − p) ln(1 − f). By the chain rule,</p>
+<p class="eq">g′(f) = p/(1 + f) − (1 − p)/(1 − f) = 0   ⟹   f* = 2p − 1</p>
+<p>The second derivative, −p/(1 + f)² − (1 − p)/(1 − f)², is negative for every f, so g is concave and f* is the global maximum. With p = 0.55, f* = 10%, the result derived in the lesson on position sizing.</p></div>
 <h3>Gradient ascent</h3>
-<p>When you can't solve f′ = 0 by algebra, walk uphill: x ← x + η·f′(x). Machine learning trains models with millions of parameters this way (gradient <i>descent</i> on error). Too big a step η overshoots; too small crawls.</p>
+<p>Most real objectives have no closed-form solution, and the optimum must be found iteratively. <b>Gradient ascent</b> repeatedly steps uphill in proportion to the slope:</p>
+<p class="eq">x<sub>n+1</sub> = x<sub>n</sub> + η f′(x<sub>n</sub>)<span>(2)</span></p>
+<p>where η is the <b>step size</b> or learning rate. Near a maximum the slope shrinks, so the steps shrink automatically. The step size matters. Too small and convergence is slow; too large and the iteration overshoots, oscillates or diverges. For a concave function whose second derivative is bounded by L in magnitude, any η below 2/L guarantees convergence. Gradient methods, in many dimensions, are how neural networks and most large statistical models are fitted.</p>
+<h3>Newton's method</h3>
+<p>Gradient ascent uses only the slope. <b>Newton's method</b> also uses the curvature, approximating f by a parabola at each step and jumping to that parabola's peak:</p>
+<p class="eq">x<sub>n+1</sub> = x<sub>n</sub> − f′(x<sub>n</sub>) / f″(x<sub>n</sub>)<span>(3)</span></p>
+<p>Near the solution, Newton's method converges <b>quadratically</b>: the number of correct digits roughly doubles with each step. The same idea solves equations: to find a root of h(x) = 0, iterate x − h(x)/h′(x). Computing implied volatility is the standard financial example. The equation is BS(σ) = market price, the derivative of price with respect to σ is vega, and a few Newton steps typically reach full precision. The method can fail when the derivative is near zero, as vega is for deep out-of-the-money options, which is why production solvers combine it with a slower but safe bracketing method.</p>
 <h3>Partial derivatives</h3>
-<p>With several inputs, a <b>partial derivative</b> ∂f/∂x changes one input and holds the rest fixed. The option Greeks are partials of the price: delta = ∂V/∂S, vega = ∂V/∂σ, theta = ∂V/∂t.</p>`,
-code: [["gradient ascent in 5 lines", `def ascend(df, x, lr=0.1, steps=100):
-    for _ in range(steps):
-        x = x + lr * df(x)      # move uphill
-    return x
+<p>When a function depends on several variables, a <b>partial derivative</b> measures the rate of change with respect to one while the others are held fixed. Option Greeks are partial derivatives of one pricing function with respect to price, volatility and time. The lesson on partial derivatives and gradients extends the optimisation conditions of this lesson to many dimensions and to constraints.</p>`,
+code: [["Gradient ascent and Newton's method on the Kelly problem", `import numpy as np
+p = 0.55
+g1 = lambda f: p / (1 + f) - (1 - p) / (1 - f)            # g'(f)
+g2 = lambda f: -p / (1 + f)**2 - (1 - p) / (1 - f)**2     # g''(f)
 
-ascend(lambda p: 120 - 2*p, x=30)   # → 60, the profit-maximizing price`]],
+f = 0.0
+for _ in range(200):
+    f += 0.1 * g1(f)                                       # gradient ascent, eq. (2)
+print(f)                                                   # ≈ 0.10
+
+f = 0.0
+for _ in range(5):
+    f -= g1(f) / g2(f)                                     # Newton, eq. (3)
+    print(f)                                               # digits double each step`]],
 quiz: [
- ["d/dx of 4x³ + 2x?", ["12x² + 2", "12x³ + 2", "4x² + 2"], 0, "Power rule on each term."],
- ["d/dx of e^(3x)?", ["3e^(3x)", "e^(3x)", "3x·e^(3x−1)"], 0, "Chain rule: outer derivative e^(3x), times inner derivative 3."],
- ["f′(x) = 0 and f″(x) > 0 at a point. What is it?", ["A minimum", "A maximum", "Can't tell"], 0, "Positive second derivative means the curve bends upward, so it's a valley."]],
-ex: `<p>1. Profit = (p − 20)(100 − p). Expand it, differentiate, set it to zero, and find the best price. Check it in the lab.</p>
-<p>2. Derive Kelly yourself: differentiate g(f) = p·ln(1 + f) + (1 − p)·ln(1 − f), set it to zero, and solve for f.</p>
-<p>3. In the lab, use gradient steps on the box problem. What happens if you start at x = 5.9?</p>
-<details><summary>Hint for 2</summary><p>Cross-multiply: p(1 − f) = (1 − p)(1 + f).</p></details>`},
+ ["What is the derivative of e^(3x²)?", ["6x·e^(3x²)", "e^(3x²)", "3x²·e^(3x²−1)"], 0, "Chain rule: the outer derivative e^u times the inner derivative 6x."],
+ ["f′(x*) = 0 and f″(x*) > 0. What is x*?", ["A local minimum", "A local maximum", "Always an inflection point"], 0, "Positive curvature means the function bends upward."],
+ ["Why can any stationary point of a concave function be trusted as the global maximum?", ["A concave function has no other local maxima to compete with it", "Concave functions have no derivatives", "Every function is concave near its maximum"], 0, "With f″ ≤ 0 everywhere, the first-order condition is sufficient."],
+ ["Newton's method computes implied volatility quickly because…", ["It uses vega, the derivative of price in σ, and converges quadratically", "It needs no starting guess", "It never fails"], 0, "Correct digits roughly double each step near the solution."]],
+ex: `<p>1. Profit = (p − 20)(100 − p). Expand it, differentiate, set it to zero and find the best price. Confirm with the second-order condition, then check it in the lab.</p>
+<p>2. Derive Kelly for a bet paying b-to-1: differentiate g(f) = p·ln(1 + bf) + (1 − p)·ln(1 − f), set it to zero and solve for f.</p>
+<details><summary>Hint for 2</summary><p>Cross-multiply: pb(1 − f) = (1 − p)(1 + bf).</p></details>
+<p>3. In the lab, use gradient steps on the box problem. What happens if you start at x = 5.9? Explain with the step-size condition.</p>
+<p>4. Prove the chain rule for the case where g′(x) ≠ 0 near x, by writing the difference quotient of f(g(x)) as a product of two difference quotients.</p>
+<p>5. Apply Newton's method to find √2 as the root of x² − 2 = 0, starting from 1. Record the number of correct digits after each of four steps.</p>`},
 
-{ id: "c3", track: "Calc", title: "Integrals", lead: "Integration adds up infinitely many tiny pieces. In quant work, almost every probability and expected value is an integral.",
+{ id: "c3", track: "Calc", title: "Integrals", lead: "Integration adds up infinitely many infinitesimal pieces: area under a curve, total value of a stream of payments, expected value under a probability density. This lesson defines the integral as a limit of sums, proves why the Fundamental Theorem of Calculus links it to derivatives, compares numerical methods by their rates of error, and explains why Monte Carlo methods dominate in high dimensions.",
 body: `<h3>Area under a curve</h3>
-<p>∫ₐᵇ f(x) dx is the area between f and the x-axis from a to b (area below the axis counts as negative). Approximate it with rectangles, a <b>Riemann sum</b>; the exact value is the limit as the rectangles get infinitely thin.</p>
+<p>To find the area under a curve f between a and b, divide the interval into n strips of width Δx = (b − a)/n, approximate each strip by a rectangle, and add:</p>
+<p class="eq">∫ₐᵇ f(x) dx = lim<sub>n→∞</sub> ∑<sub>i=1</sub><sup>n</sup> f(x<sub>i</sub>) Δx<span>(1)</span></p>
+<p>where x<sub>i</sub> is a point in the i-th strip. Riemann made this definition precise in 1854: the integral exists if the sums approach the same limit however the points are chosen as the strips shrink. The notation records the construction, with ∫ an elongated S for "sum" and dx the infinitesimal width.</p>
 <h3>The Fundamental Theorem of Calculus</h3>
-<p>Differentiation and integration undo each other. If F′(x) = f(x), then ∫ₐᵇ f(x) dx = F(b) − F(a). So to integrate x², find something whose derivative is x² (x³/3) and subtract: 8/3 − 0 = 8/3. F is called the <b>antiderivative</b>.</p>
-<h3>Why quants care</h3>
-<ul><li><b>Probability:</b> for a continuous random variable, P(a &lt; X &lt; b) = ∫ₐᵇ density. The 95% in "±1.96σ" is an integral of the bell curve.</li>
-<li><b>Expected value:</b> E[X] = ∫ x·p(x) dx. Option prices are integrals of payoff × probability.</li>
-<li><b>Accumulation:</b> integrating a rate gives a total. A continuous cash flow c(t) earns ∫ c(t) dt; velocity integrates to distance.</li></ul>
-<p>Most real integrals in finance have no neat antiderivative, so they're computed numerically (midpoint and Simpson's rules) or by Monte Carlo.</p>`,
-code: [["numerical integration", `import numpy as np
-from scipy.integrate import quad
+<p>Computing (1) directly is laborious. The Fundamental Theorem connects integration to differentiation, so that most integrals reduce to finding an <b>antiderivative</b>, a function F with F′ = f.</p>
+<div class="def"><b>Theorem.</b> If f is continuous on [a, b] and A(x) = ∫ₐˣ f(t) dt, then A′(x) = f(x). Consequently, for any antiderivative F of f,
+<p class="eq">∫ₐᵇ f(x) dx = F(b) − F(a)<span>(2)</span></p></div>
+<p>The first part has a short, intuitive proof. Increasing x by h adds a thin strip of area approximately f(x)·h to A, so [A(x + h) − A(x)]/h ≈ f(x), with equality in the limit by continuity. The rate at which accumulated area grows is the height of the curve. Two functions with the same derivative differ by a constant, which gives the second part. Newton and Leibniz independently recognised this connection in the late seventeenth century, and it turned calculus into a working tool.</p>
+<div class="wk"><p class="wkh">Worked example: the value of a stream of payments</p><p>A business pays cash continuously at rate c per year for T years, discounted at continuously compounded rate r. A payment c·dt at time t is worth c e<sup>−rt</sup> dt today, so the present value is</p>
+<p class="eq">PV = ∫₀ᵀ c e<sup>−rt</sup> dt = (c/r)(1 − e<sup>−rT</sup>)</p>
+<p>using the antiderivative −(c/r)e<sup>−rt</sup>. As T → ∞ this approaches c/r: a perpetuity paying $5 a year at 5% is worth $100. Equity valuation models, which treat dividends as a growing perpetuity, rest on integrals of exactly this kind.</p></div>
+<h3>Numerical integration</h3>
+<p>When no antiderivative exists in closed form, as for the normal density e<sup>−x²/2</sup>, integrals are computed numerically, and methods are judged by how fast their error falls as n grows.</p>
+<ul><li><b>Left or right rectangles</b> have error proportional to 1/n. For an increasing function, left edges underestimate and right edges overestimate.</li>
+<li><b>Midpoint</b> and <b>trapezoid</b> rules have error proportional to 1/n², because the errors on the two halves of each strip largely cancel.</li>
+<li><b>Simpson's rule</b>, which fits parabolas through successive triples of points, has error proportional to 1/n⁴ for smooth functions.</li></ul>
+<p>Doubling n therefore halves the error of the rectangle rule but cuts Simpson's error sixteenfold. The lab compares the first three.</p>
+<h3>Integrals as expectations</h3>
+<p>For a continuous random variable with density p(x), probabilities and expectations are integrals:</p>
+<p class="eq">P(a ≤ X ≤ b) = ∫ₐᵇ p(x) dx,   E[g(X)] = ∫ g(x) p(x) dx<span>(3)</span></p>
+<p>This is how option pricing becomes integration. The price of a European call is the discounted risk-neutral expectation of its payoff, e<sup>−rT</sup>∫ max(S − K, 0) q(S) dS, and evaluating this integral for a lognormal density produces the Black-Scholes formula. The mean, variance and every moment discussed in the probability lessons are integrals of the form (3).</p>
+<h3>Monte Carlo and the curse of dimensionality</h3>
+<p>Grid methods work well in one dimension and fail in many. A grid with n points per dimension needs nᵈ points in d dimensions, so an option on a basket of twenty assets would require an impossible number of evaluations. This is the <b>curse of dimensionality</b>. <b>Monte Carlo integration</b> escapes it by estimating (3) as an average over random draws, E[g(X)] ≈ (1/N)∑g(X<sub>i</sub>). By the central limit theorem its error is about σ/√N, whatever the dimension. That rate is slow in one dimension, where Simpson's rule is far better, but in high dimensions it is often the only feasible method, which is why Monte Carlo is standard for path-dependent and multi-asset derivatives, as the lesson on stochastic processes develops.</p>`,
+code: [["Rectangle, midpoint, Simpson and Monte Carlo", `import numpy as np
+from scipy.integrate import simpson
 
-quad(lambda x: x**2, 0, 2)          # (2.6667, tiny error)
-x = np.linspace(-1.96, 1.96, 10001)
-np.trapz(np.exp(-x**2/2)/np.sqrt(2*np.pi), x)   # ≈ 0.95`]],
+f, a, b, true = lambda x: x**2, 0, 2, 8 / 3
+for n in [10, 20, 40]:
+    x = np.linspace(a, b, n + 1); dx = (b - a) / n
+    left = (f(x[:-1]) * dx).sum()
+    mid = (f(x[:-1] + dx / 2) * dx).sum()
+    simp = simpson(f(x), x=x)
+    print(n, left - true, mid - true, simp - true)   # error ~ 1/n, 1/n², ~0
+
+rng = np.random.default_rng(0)
+u = rng.uniform(a, b, 100_000)
+(b - a) * f(u).mean()                                  # Monte Carlo, error ~ 1/√N`]],
 quiz: [
- ["∫₀³ 2x dx = ?", ["9", "6", "18"], 0, "Antiderivative x²: 9 − 0."],
- ["What does the area under a probability density between a and b mean?", ["The probability the variable lands between a and b", "The variable's average", "Its variance"], 0, "Total area under any density is 1."],
- ["Velocity is 10 m/s for 3 s, then 0. Integral of velocity over that time?", ["30 m traveled", "10 m", "3.3 m"], 0, "Integrating a rate gives the accumulated total."]],
+ ["What does the Fundamental Theorem of Calculus say about A(x) = ∫ₐˣ f(t) dt?", ["Its derivative is f(x)", "It equals f(x)", "It is always zero"], 0, "Accumulated area grows at a rate equal to the curve's height."],
+ ["A perpetuity pays $5 a year continuously, discounted at 5%. What is it worth?", ["$100", "$5", "$250"], 0, "∫₀^∞ 5e^(−0.05t) dt = 5/0.05."],
+ ["Doubling the number of strips cuts the midpoint rule's error by about…", ["A factor of 4", "A factor of 2", "A factor of 16"], 0, "Its error is proportional to 1/n²."],
+ ["Why is Monte Carlo preferred for pricing options on many assets?", ["Its error falls like 1/√N regardless of dimension, while grids need nᵈ points", "It is exact", "It needs no random numbers"], 0, "It escapes the curse of dimensionality."]],
 ex: `<p>1. In the lab, set n = 10 and compare left-edge, right-edge and midpoint errors on x². Which overestimates, which underestimates, and why?</p>
-<p>2. By hand, use the Fundamental Theorem: ∫₀^π sin x dx. (The antiderivative of sin is −cos.)</p>
-<details><summary>Hint for 1</summary><p>x² is increasing on [0, 2], so a rectangle's left edge is its lowest point.</p></details>`},
+<details><summary>Hint for 1</summary><p>x² is increasing on [0, 2], so a rectangle's left edge is its lowest point.</p></details>
+<p>2. By hand, use the Fundamental Theorem to compute ∫₀^π sin x dx. (The antiderivative of sin is −cos.)</p>
+<p>3. Compute the present value of a payment stream that starts at c and grows at rate g &lt; r, paid continuously forever. This is the continuous version of the Gordon growth model.</p>
+<p>4. Using (3) and the exponential density p(x) = λe<sup>−λx</sup>, compute E[X] by integration by parts.</p>`},
 
 { id: "c4", track: "Calc", title: "Exponentials, logs and e", lead: "Growth that is proportional to size is exponential, and finance is full of it: interest, compounding returns, inflation, decay of signals. This lesson derives the number e from compounding, defines the exponential and logarithm precisely, and develops log returns, the representation of returns in which most of quantitative finance is written.",
 body: `<h3>Compounding and the number e</h3>
@@ -2976,186 +3044,362 @@ ex: `<p>1. Prove that (1 + 1/n)<sup>n</sup> is increasing in n. (Hint: apply the
 <p>4. Use (6) to show that the rule of 72 is most accurate near 8%. At what rate does the rule of 69.3 do better?</p>
 <p>5. A portfolio holds two assets equally. One returns +20%, the other −20%. Compute the portfolio's simple and log return, and show that averaging the two assets' log returns gives the wrong answer.</p>`},
 
-{ id: "c5", track: "Calc", title: "Taylor series and approximations", lead: "Any smooth function, zoomed in, looks like a polynomial. That single idea powers delta-gamma hedging, duration-convexity and Itô's lemma.",
+{ id: "c5", track: "Calc", title: "Taylor series and approximations", lead: "Near any point, a smooth function looks like a polynomial, and the first few terms of that polynomial are usually all that matter. This lesson derives Taylor's formula, bounds its error, explains why some series converge only within a radius, and shows that duration and convexity, delta and gamma, and the link between arithmetic and geometric returns are all Taylor expansions.",
 body: `<h3>The formula</h3>
-<p>Around x = 0: f(x) ≈ f(0) + f′(0)·x + f″(0)·x²/2! + f‴(0)·x³/3! + … Each term matches one more derivative. Key series:</p>
-<ul><li>eˣ = 1 + x + x²/2 + x³/6 + …</li>
-<li>ln(1 + x) = x − x²/2 + x³/3 − … (only for −1 &lt; x ≤ 1)</li>
-<li>sin x = x − x³/6 + x⁵/120 − …</li></ul>
+<p>Suppose a polynomial p(x) = a₀ + a₁(x − a) + a₂(x − a)² + … is to match a function f at x = a as closely as possible. Requiring p and f to have equal value, slope, curvature and so on at a gives one coefficient at a time: differentiating n times and setting x = a leaves only n!·aₙ, so aₙ = f⁽ⁿ⁾(a)/n!. The result is the <b>Taylor series</b>, published by Brook Taylor in 1715:</p>
+<p class="eq">f(x) = f(a) + f′(a)(x − a) + f″(a)(x − a)²/2! + f‴(a)(x − a)³/3! + …<span>(1)</span></p>
+<p>Truncating after the first-order term gives the linear approximation of the derivative lesson; adding the second-order term captures curvature. Around a = 0 it is called a Maclaurin series. Three expansions recur throughout finance:</p>
+<p class="eq">eˣ = 1 + x + x²/2 + x³/6 + …,   ln(1 + x) = x − x²/2 + x³/3 − …,   √(1 + x) ≈ 1 + x/2 − x²/8<span>(2)</span></p>
+<h3>How large is the error?</h3>
+<p>A truncated series is only useful if its error can be bounded. Lagrange's form of the remainder states that if the series is stopped after the degree-n term, the error is</p>
+<p class="eq">Rₙ(x) = f⁽ⁿ⁺¹⁾(ξ) (x − a)ⁿ⁺¹ / (n + 1)!<span>(3)</span></p>
+<p>for some ξ between a and x. Two lessons follow. Close to a, the error shrinks like the next power of (x − a), so each extra term buys a full order of accuracy. Far from a, the factorial in the denominator must beat the growth of the derivatives and of (x − a)ⁿ⁺¹, which it does for eˣ at every x but not for every function.</p>
+<div class="wk"><p class="wkh">Worked example: the error in e<sup>0.1</sup></p><p>Stopping at degree 2 gives e<sup>0.1</sup> ≈ 1 + 0.1 + 0.005 = 1.105. By (3), the error is e<sup>ξ</sup>(0.1)³/6 for some ξ in (0, 0.1), at most 1.11 × 0.001/6 ≈ 0.000185. The true value is 1.105171, an error of 0.000171, inside the bound. At x = 2 the same three terms give 5 against a true 7.389: far from the expansion point, low-order approximations fail.</p></div>
+<h3>Radius of convergence</h3>
+<p>The series for eˣ, sin x and cos x converge for every x. The series for ln(1 + x) converges only for −1 &lt; x ≤ 1. Beyond that the terms xⁿ/n grow without bound, and adding more of them makes the approximation worse, not better, as the lab shows at x = 1.5. The boundary is set by the nearest point where the function misbehaves: ln(1 + x) is undefined at x = −1, which is one unit from the expansion point, so the series reaches only one unit in either direction. A Taylor polynomial is a local tool, and a model built on one inherits its range of validity.</p>
 <h3>Where it shows up in quant work</h3>
-<p><b>Options:</b> ΔV ≈ delta·ΔS + ½·gamma·ΔS². That's a second-order Taylor expansion of the option price. Delta-hedging removes the first term; gamma is the risk left over.</p>
-<p><b>Bonds:</b> ΔP/P ≈ −duration·Δy + ½·convexity·Δy². Same idea with yields.</p>
-<p><b>Volatility drag:</b> E[ln(1 + R)] ≈ E[R] − ½·E[R²], which is where "geometric ≈ arithmetic − σ²/2" comes from.</p>
-<p><b>Itô's lemma</b>, the core rule of stochastic calculus, is a Taylor expansion where the x² term doesn't vanish because random moves scale like √dt. It's the bridge to Black-Scholes.</p>`,
-code: [["second-order approximation of an option", `dV ≈ delta * dS + 0.5 * gamma * dS**2     # Taylor to second order
-# delta = 0.5, gamma = 0.04, dS = +5  →  2.5 + 0.5 → $3.00`]],
-quiz: [
- ["The first two terms of eˣ's Taylor series?", ["1 + x", "x + x²", "1 + x²/2"], 0, "f(0) = 1 and f′(0) = 1."],
- ["Delta 0.5, gamma 0.04, stock up $5. Second-order option gain?", ["$3.00", "$2.50", "$2.54"], 0, "0.5·5 + ½·0.04·25 = 2.5 + 0.5."],
- ["ln(1.02) is about…", ["0.02", "0.2", "1.02"], 0, "ln(1 + x) ≈ x for small x."]],
-ex: `<p>1. In the lab, find the lowest degree that makes the eˣ polynomial accurate to 3 decimals at x = 2.</p>
-<p>2. Set ln(1 + x) to degree 12 and check at x = 1.5. Why does adding terms make it worse there?</p>
-<p>3. Derive the x² term of e^x: what is f″(0)/2!?</p>`},
+<p><b>Sensitivities.</b> Expanding a price V in the underlying S gives ΔV ≈ Δ·ΔS + ½Γ·(ΔS)², the delta-gamma approximation used by risk systems. Expanding a bond price in yield gives ΔP/P ≈ −D<sub>mod</sub>Δy + ½C(Δy)², duration plus convexity. In both, the first term dominates for small moves and the second-order term matters for large ones.</p>
+<p><b>Log returns.</b> Since ln(1 + r) ≈ r − r²/2, a log return is slightly smaller than the simple return. Taking expectations gives the widely used approximation</p>
+<p class="eq">E[ln(1 + r)] ≈ μ − σ²/2<span>(4)</span></p>
+<p>The long-run growth rate of wealth is the average return less half the variance: the <b>volatility drag</b> that separates arithmetic from geometric averages and underlies the Kelly criterion. A strategy averaging 10% a year with 40% volatility grows at only about 2%.</p>
+<p><b>Itô's lemma.</b> The derivation of Black-Scholes expands V(S + dS, t + dt) to second order. In ordinary calculus the (dS)² term is negligible, but for a random walk (dS)² is of the same order as dt, so the second-order Taylor term survives. That single surviving term is the difference between ordinary and stochastic calculus.</p>
+<h3>Approximations in numerical methods</h3>
+<p>Taylor series also measure the accuracy of algorithms. The central difference's error of order h², Euler's method's error of order Δt, Newton's quadratic convergence and the error rates of numerical integration are all derived by expanding in a small step and seeing which terms cancel. When a method's error is quoted as "of order h²", the claim is a statement about which Taylor term survives.</p>`,
+code: [["Taylor polynomials, error, and volatility drag", `import numpy as np
+from math import factorial
 
-{ id: "c6", track: "Calc", title: "Differential equations", lead: "Most models say how something changes, not what it equals. A differential equation is that statement, and solving it gives the path.",
-body: `<h3>Two equations that run quant finance</h3>
-<p><b>Exponential growth</b>, dy/dt = k·y: the change is proportional to the amount. Solution y = y₀·e^(kt). This is compounding, and the drift part of stock models.</p>
-<p><b>Mean reversion</b>, dx/dt = −θ(x − μ): x is pulled toward μ, harder the further away it is. Solution x(t) = μ + (x₀ − μ)e^(−θt), half-life ln 2 / θ. Add randomness and you get the <b>Ornstein-Uhlenbeck process</b>, used to model interest rates (the Vasicek model) and pairs spreads.</p>
-<h3>Solving by stepping: Euler's method</h3>
-<p>When there's no formula, step forward: x(t + Δt) ≈ x(t) + slope·Δt. Smaller steps mean less error. Adding a random kick √Δt·Z each step is called <b>Euler-Maruyama</b>, and it's how almost all Monte Carlo simulators work.</p>
-<h3>Separation of variables</h3>
-<p>For dy/dt = k·y: rearrange to dy/y = k dt, integrate both sides to get ln y = kt + C, so y = y₀e^(kt). Slope fields, pictures of the slope at every point, show the same solutions visually.</p>
-<h3>The big one: Black-Scholes is a PDE</h3>
-<p>The Black-Scholes equation is a partial differential equation in price and time. With a change of variables it becomes the <b>heat equation</b> from physics, the same math as heat spreading through a metal bar (Diffusion lesson).</p>`,
-code: [["Euler-Maruyama for an OU process", `import numpy as np
-x, dt = 4.0, 0.01
-for _ in range(500):
-    x += -theta * (x - mu) * dt + sigma * np.sqrt(dt) * np.random.randn()`]],
+def taylor_exp(x, n):
+    return sum(x**k / factorial(k) for k in range(n + 1))
+
+for n in range(1, 8):
+    print(n, abs(taylor_exp(2.0, n) - np.exp(2.0)))   # error falls factorially
+
+def taylor_log1p(x, n):
+    return sum((-1)**(k + 1) * x**k / k for k in range(1, n + 1))
+taylor_log1p(1.5, 12) - np.log(2.5)                   # diverges beyond the radius
+
+rng = np.random.default_rng(1)
+r = rng.normal(0.10, 0.40, 1_000_000)
+r = r[r > -1]
+np.log1p(r).mean(), 0.10 - 0.40**2 / 2                # both ≈ 0.02`]],
 quiz: [
- ["Solution to dy/dt = 0.05·y with y(0) = 100?", ["y = 100·e^(0.05t)", "y = 100 + 0.05t", "y = 100·0.05^t"], 0, "Exponential growth."],
- ["Mean reversion with θ = 0.5 per day. Half-life?", ["About 1.39 days", "0.5 days", "2 days"], 0, "ln 2 / 0.5 = 1.386."],
- ["In Euler's method, what does halving Δt roughly do to the error?", ["Halves it", "Squares it", "Nothing"], 0, "Euler is first-order accurate."]],
+ ["What is the coefficient of x² in the Maclaurin series of f?", ["f″(0)/2", "f″(0)", "f′(0)/2"], 0, "aₙ = f⁽ⁿ⁾(0)/n!."],
+ ["Why does adding terms to the ln(1 + x) series make it worse at x = 1.5?", ["x lies outside the radius of convergence, so the terms grow", "The series has too few terms", "ln is not differentiable at 1.5"], 0, "The series converges only for −1 < x ≤ 1."],
+ ["A strategy has a 10% average annual return and 40% volatility. Its long-run growth rate is about…", ["2%", "10%", "−30%"], 0, "μ − σ²/2 = 0.10 − 0.08."],
+ ["In Itô's lemma, why does the second-order Taylor term survive?", ["For a random walk (dS)² is of order dt, not negligible", "Because prices are always positive", "Because the first-order term is zero"], 0, "This is what distinguishes stochastic from ordinary calculus."]],
+ex: `<p>1. In the lab, find the lowest degree that makes the eˣ polynomial accurate to 3 decimals at x = 2. Check your answer against the bound (3).</p>
+<p>2. Set ln(1 + x) to degree 12 and check at x = 1.5. Why does adding terms make it worse there?</p>
+<p>3. Derive the x² term of eˣ: what is f″(0)/2!? Then derive the first three terms of the series for 1/(1 − x) and state its radius of convergence.</p>
+<p>4. Derive (4): expand ln(1 + r) to second order, take expectations and use E[r²] = σ² + μ². Which term did you drop, and when is it not small?</p>`},
+
+{ id: "c6", track: "Calc", title: "Differential equations", lead: "A differential equation describes how something changes rather than what it is, and solving it recovers the path. This lesson solves the two equations at the heart of finance, compounding growth and mean reversion, analytically and numerically; derives the stability limit that breaks naive simulations; and shows how adding randomness turns them into the models used for interest rates and volatility, and how Black-Scholes becomes the heat equation.",
+body: `<h3>Two equations that run quant finance</h3>
+<p>An <b>ordinary differential equation</b> (ODE) relates a function y(t) to its derivatives. Two first-order equations do most of the work in finance.</p>
+<ul><li><b>Exponential growth:</b> dy/dt = ry. The rate of change is proportional to the current level. This is continuous compounding at rate r, and with r negative it is exponential decay.</li>
+<li><b>Mean reversion:</b> dy/dt = θ(μ − y). The quantity is pulled toward a long-run level μ at speed θ, harder the further away it is. Interest rates, volatility, credit spreads and the spread between paired stocks are modelled this way.</li></ul>
+<h3>Separation of variables</h3>
+<p>When the equation can be arranged with all y-terms on one side and all t-terms on the other, both sides can be integrated. For exponential growth, dy/y = r dt, so ln y = rt + C and</p>
+<p class="eq">y(t) = y(0) e<sup>rt</sup><span>(1)</span></p>
+<p>For mean reversion, set u = y − μ. Then du/dt = −θu, an exponential decay, so</p>
+<p class="eq">y(t) = μ + (y(0) − μ) e<sup>−θt</sup><span>(2)</span></p>
+<p>The gap to the long-run level shrinks by a constant fraction per unit time. Its <b>half-life</b>, the time for the gap to halve, is ln 2/θ. This is the most useful single number in mean-reversion trading: a pairs spread with a half-life of a few days can be traded; one with a half-life of a year ties up capital and risks the relationship breaking first.</p>
+<div class="wk"><p class="wkh">Worked example: a spread's half-life</p><p>A pairs spread is estimated to follow (2) with θ = 0.1 per day. Its half-life is ln 2/0.1 ≈ 6.9 days. A spread now 2 standard deviations wide is expected to be about 1 standard deviation wide in a week and 0.5 in two weeks. The same θ can be estimated by regressing daily changes on the previous level, since (2) implies Δy ≈ −θ(y − μ)Δt.</p></div>
+<h3>Solving by stepping: Euler's method</h3>
+<p>Most equations have no closed form and are solved numerically. <b>Euler's method</b> uses the derivative to step forward:</p>
+<p class="eq">y<sub>n+1</sub> = y<sub>n</sub> + Δt · f(y<sub>n</sub>, t<sub>n</sub>)<span>(3)</span></p>
+<p>Each step follows the tangent line, so by Taylor's theorem the error per step is of order Δt², and over a fixed time span, with 1/Δt steps, the global error is of order Δt. Halving the step halves the error. More accurate methods, such as the fourth-order Runge-Kutta scheme, sample the slope several times per step and reduce the error to order Δt⁴.</p>
+<h3>Stability</h3>
+<p>Accuracy is not the only concern. Applying (3) to mean reversion gives y<sub>n+1</sub> − μ = (1 − θΔt)(y<sub>n</sub> − μ): each step multiplies the gap by 1 − θΔt. If θΔt &lt; 1 the gap shrinks smoothly. If 1 &lt; θΔt &lt; 2 it shrinks while flipping sign, an oscillation the true solution never shows. If θΔt &gt; 2 the factor exceeds one in magnitude and the numerical solution explodes, even though the true solution decays quietly. This <b>stability limit</b> is why simulations of fast-reverting processes need small time steps, and why implicit methods, which evaluate the slope at the end of the step, are preferred for stiff problems.</p>
+<h3>Adding randomness</h3>
+<p>Real rates and prices do not follow smooth paths. A <b>stochastic differential equation</b> adds a random shock to the drift. The mean-reverting version is the <b>Ornstein-Uhlenbeck process</b>,</p>
+<p class="eq">dy = θ(μ − y) dt + σ dW<span>(4)</span></p>
+<p>which Vasicek (1977) used to model the short interest rate. Its expected path is exactly (2), while the noise keeps it wandering around μ with long-run standard deviation σ/√(2θ). Cox, Ingersoll and Ross (1985) modified the noise to σ√y dW, which keeps rates positive; Heston's stochastic volatility model uses the same form for variance. Simulating (4) uses the Euler-Maruyama scheme, which adds σ√Δt times a standard normal draw to each step of (3), and the stability limit still applies to the drift.</p>
+<h3>The big one: Black-Scholes is a PDE</h3>
+<p>When a function depends on two variables, such as an option's value V(S, t), its equation involves partial derivatives and is a <b>partial differential equation</b> (PDE). The Black-Scholes equation,</p>
+<p class="eq">∂V/∂t + ½σ²S² ∂²V/∂S² + rS ∂V/∂S − rV = 0<span>(5)</span></p>
+<p>looks forbidding, but substituting x = ln S, a time-to-expiry variable and a discount factor transforms it into the <b>heat equation</b>, ∂u/∂τ = ∂²u/∂x², which describes heat diffusing along a rod and was solved by Fourier in the early nineteenth century. Option value diffuses backward from the payoff at expiry in the same way heat spreads from a hot spot. Black and Scholes found their formula by making this transformation and using the known solution. When no transformation works, PDEs are solved by <b>finite differences</b>, the multi-dimensional extension of Euler's method, and their stability limits are the same ideas in a larger setting.</p>`,
+code: [["Euler stepping, stability and an Ornstein-Uhlenbeck path", `import numpy as np
+
+def euler_mr(y0, mu, theta, dt, T):
+    y = [y0]
+    for _ in range(int(T / dt)):
+        y.append(y[-1] + dt * theta * (mu - y[-1]))     # (3)
+    return np.array(y)
+
+exact = lambda t: 0 + (10 - 0) * np.exp(-0.5 * t)       # (2)
+euler_mr(10, 0, 0.5, 0.1, 5)[-1], exact(5)              # close
+euler_mr(10, 0, 0.5, 5.0, 50)[-3:]                      # θΔt = 2.5: explodes
+
+rng = np.random.default_rng(0)
+theta, mu, sig, dt = 2.0, 0.03, 0.01, 1 / 252
+y = np.empty(2520); y[0] = 0.06
+for n in range(1, len(y)):
+    y[n] = y[n-1] + theta * (mu - y[n-1]) * dt + sig * np.sqrt(dt) * rng.standard_normal()
+y[500:].std(), sig / np.sqrt(2 * theta)                 # long-run sd ≈ σ/√(2θ)`]],
+quiz: [
+ ["A spread mean-reverts with θ = 0.2 per day. What is its half-life?", ["About 3.5 days", "About 0.2 days", "About 14 days"], 0, "ln 2 / 0.2 ≈ 3.47."],
+ ["Euler's method with mean-reversion speed θ and step Δt explodes when…", ["θΔt > 2", "θΔt < 1", "Δt is very small"], 0, "Each step multiplies the gap by 1 − θΔt."],
+ ["What does the Ornstein-Uhlenbeck process add to the mean-reversion ODE?", ["A random shock σ dW", "A second derivative", "Exponential growth"], 0, "Its expected path still follows the ODE solution."],
+ ["A change of variables turns the Black-Scholes PDE into…", ["The heat equation", "The wave equation", "A linear regression"], 0, "Option value diffuses backward from the payoff as heat spreads in a rod."]],
 ex: `<p>1. Solve dy/dt = −0.3y with y(0) = 10 by separation of variables. When does y reach 5?</p>
 <p>2. In the lab, set mean reversion with Δt = 1 and rate 2. What goes wrong with Euler? (That's numerical instability.)</p>
-<details><summary>Hint for 2</summary><p>Each step multiplies the gap by (1 − θΔt). What is that when θΔt = 2?</p></details>`},
+<details><summary>Hint for 2</summary><p>Each step multiplies the gap by (1 − θΔt). What is that when θΔt = 2?</p></details>
+<p>3. Show by Taylor expansion that Euler's local error per step is of order Δt², and explain why the global error over a fixed horizon is of order Δt.</p>
+<p>4. A pairs spread follows (4) with θ = 0.05 per day and σ = 0.5. What is its long-run standard deviation? If a trader enters at two long-run standard deviations, how long until the expected gap is one?</p>`},
 
-{ id: "c7", track: "Calc", title: "Partial derivatives and gradients", lead: "Real problems have many inputs. A partial derivative changes one input at a time, and the gradient points uphill. This one idea runs portfolio optimization, option Greeks and machine learning.",
+{ id: "c7", track: "Calc", title: "Partial derivatives and gradients", lead: "Real decisions involve many variables at once: the weights of a portfolio, the parameters of a model, the inputs to an option price. This lesson extends differentiation to several variables, proves that the gradient points uphill, classifies critical points with the Hessian, and derives the method of Lagrange multipliers by solving the minimum-variance portfolio problem in closed form.",
 body: `<h3>One input at a time</h3>
-<p>For f(x, y), the partial derivative ∂f/∂x is the ordinary derivative with y held fixed. For f = x²y: ∂f/∂x = 2xy and ∂f/∂y = x². Nothing new to learn: you treat the other variable as a constant.</p>
+<p>For a function of several variables f(x, y), the <b>partial derivative</b> ∂f/∂x is the rate of change in x with y held fixed, computed by treating y as a constant. For f(x, y) = x²y + 3y, ∂f/∂x = 2xy and ∂f/∂y = x² + 3. The option Greeks are partial derivatives of one function: delta is ∂V/∂S at fixed σ and t, vega ∂V/∂σ at fixed S and t, theta ∂V/∂t. Second partials such as ∂²f/∂x∂y measure how one sensitivity changes with another variable; for smooth functions the order of differentiation does not matter (Schwarz's theorem), so ∂²V/∂S∂σ, called vanna, is the same whichever derivative is taken first.</p>
 <h3>The gradient</h3>
-<p>Stack the partials into a vector: ∇f = (∂f/∂x, ∂f/∂y). It points in the direction of steepest increase, and its length is how steep that is. At a peak, a valley or a saddle, the gradient is zero.</p>
+<p>Collecting the partials gives the <b>gradient</b>, ∇f = (∂f/∂x₁, …, ∂f/∂xₙ). For a small step h in any direction, the first-order Taylor expansion is</p>
+<p class="eq">f(x + h) ≈ f(x) + ∇f · h<span>(1)</span></p>
+<p>Among all steps of fixed length, the dot product ∇f·h is largest when h points along ∇f and zero when h is perpendicular to it. Hence the gradient points in the direction of steepest ascent, its length is the rate of increase in that direction, and it is perpendicular to the level curves, the contour lines along which f is constant. This is the geometric fact behind gradient ascent and descent.</p>
 <h3>Optimization in many dimensions</h3>
-<p>To find a maximum, set every partial derivative to zero and solve. For the mean-variance portfolio U = μ·w − (γ/2)·wᵀΣw, setting the gradient to zero gives <b>w* = Σ⁻¹μ / γ</b>, the formula behind Markowitz. When there's no formula, use <b>gradient ascent (or descent)</b>: step along the gradient, recompute, repeat. Too big a step overshoots; too small takes forever.</p>
+<p>At an interior optimum every partial derivative is zero, ∇f = 0. The second-order condition uses the <b>Hessian</b>, the matrix H of second partials. If H is negative definite at the critical point, the point is a local maximum; positive definite, a local minimum; if it has eigenvalues of both signs, the point is a <b>saddle</b>, a maximum along some directions and a minimum along others. In two dimensions the test reduces to the determinant: f<sub>xx</sub>f<sub>yy</sub> − f<sub>xy</sub>² &gt; 0 with f<sub>xx</sub> &lt; 0 gives a maximum, and a negative determinant gives a saddle.</p>
+<p>Saddles matter in practice. Gradient ascent started exactly on a saddle's stable ridge stalls there, and in high-dimensional problems such as training neural networks, saddle points are far more common than poor local optima. For concave functions, where H is negative semi-definite everywhere, any critical point is the global maximum, which is why mean-variance utility, with its negative definite Hessian −λΣ, has a unique optimal portfolio.</p>
+<div class="wk"><p class="wkh">Worked example: an unconstrained optimal portfolio</p><p>An investor maximises U(w) = w·μ − (λ/2) w·Σw over weights w. The gradient is ∇U = μ − λΣw, so setting it to zero gives w* = (1/λ)Σ<sup>−1</sup>μ. With one asset, μ = 6%, σ = 20% and λ = 3, the optimal weight is 0.06/(3 × 0.04) = 50%. The Hessian is −λΣ, negative definite whenever the covariance matrix is positive definite, so this is the unique maximum.</p></div>
 <h3>Constraints: Lagrange multipliers</h3>
-<p>"Maximize return subject to weights summing to 1" is a constrained problem. At the best point, the objective's gradient is parallel to the constraint's gradient: ∇f = λ∇g. The multiplier λ is the shadow price: how much the objective would improve if the constraint loosened a little.</p>
+<p>Many problems restrict the variables: portfolio weights must sum to one. At a constrained optimum, moving along the constraint cannot improve f, so the gradient of f must be perpendicular to the constraint surface, that is, parallel to the constraint's own gradient. This is <b>Lagrange's condition</b>:</p>
+<p class="eq">∇f = λ ∇g,   g(x) = c<span>(2)</span></p>
+<p>Equivalently, form the Lagrangian L = f − λ(g − c) and set all its partial derivatives, including ∂L/∂λ, to zero. The multiplier λ has a meaning of its own: it is the rate at which the optimal value improves as the constraint is relaxed, the <b>shadow price</b> of the constraint.</p>
+<p>The minimum-variance portfolio shows the method at work. Minimise w·Σw subject to 1·w = 1. The Lagrangian conditions give 2Σw = λ1, so w is proportional to Σ<sup>−1</sup>1, and normalising to satisfy the constraint,</p>
+<p class="eq">w<sub>mv</sub> = Σ<sup>−1</sup>1 / (1·Σ<sup>−1</sup>1)<span>(3)</span></p>
+<p>Markowitz's whole efficient frontier follows by adding a second constraint for the target return, which gives a second multiplier. Inequality constraints, such as no short selling, require the extension due to Karush, Kuhn and Tucker, in which each multiplier is zero unless its constraint binds.</p>
 <h3>Where you've already met it</h3>
-<ul><li><b>Greeks are partial derivatives:</b> delta = ∂C/∂S, vega = ∂C/∂σ, theta = ∂C/∂t.</li>
-<li><b>Training a model</b> is gradient descent on the loss, over thousands of parameters.</li>
-<li><b>Factor exposures</b> are partials of portfolio return with respect to each factor.</li></ul>
-<p>The second-derivative version (the Hessian matrix) tells you whether a flat point is a peak, a valley or a saddle. That's linear algebra meeting calculus, which is why the Linear algebra lessons matter.</p>`,
-code: [["gradient descent in numpy", `import numpy as np
-mu = np.array([0.08, 0.12])
-S = np.array([[0.04, 0.018], [0.018, 0.09]])
-w = np.zeros(2)
-for _ in range(500):
-    grad = mu - 3 * S @ w          # gradient of mu·w − 1.5·wᵀSw
-    w += 2 * grad
-print(w, np.linalg.solve(S, mu) / 3)   # both ≈ [0.51, 0.34]`]],
+<p>Ordinary least squares minimises the sum of squared errors, and setting its gradient to zero gives the normal equations X′Xβ = X′y. Fitting a logistic regression or a neural network applies gradient descent to the same idea in many more dimensions. Risk management uses the gradient of portfolio value with respect to every risk factor, and the Hessian for second-order effects. Wherever a quantity depends on many inputs and must be optimised, this lesson's tools are at work.</p>`,
+code: [["Gradient, Hessian test and the minimum-variance portfolio", `import numpy as np
+
+f = lambda x, y: -x**2 - y**2 + 4*x + 2*y
+grad = lambda x, y: np.array([-2*x + 4, -2*y + 2])
+H = np.array([[-2, 0], [0, -2]])                  # negative definite → maximum
+np.linalg.solve(H, -grad(0, 0))                    # Newton step from (0,0) lands on (2, 1)
+
+Sigma = np.array([[0.04, 0.006, 0.0],
+                  [0.006, 0.09, 0.012],
+                  [0.0, 0.012, 0.16]])
+one = np.ones(3)
+w = np.linalg.solve(Sigma, one); w /= one @ w      # (3)
+w, np.sqrt(w @ Sigma @ w)                          # weights and minimum volatility`]],
 quiz: [
- ["∂/∂y of f(x, y) = x²y³?", ["3x²y²", "2xy³", "6xy²"], 0, "Treat x² as a constant."],
- ["The gradient points…", ["In the direction of steepest increase", "Toward the minimum", "Along a contour line"], 0, "Contour lines are perpendicular to it."],
- ["Delta of an option is…", ["∂C/∂S", "∂C/∂σ", "∂²C/∂S²"], 0, "Gamma is the second derivative."]],
+ ["For f(x, y) = x²y + 3y, what is ∂f/∂x?", ["2xy", "x² + 3", "2x + 3"], 0, "Treat y as a constant."],
+ ["Why does the gradient point in the direction of steepest ascent?", ["The change ∇f·h is largest when h is aligned with ∇f", "Because it is always positive", "Because it is perpendicular to the steepest direction"], 0, "From the first-order expansion (1) and the dot product."],
+ ["At a critical point the Hessian has one positive and one negative eigenvalue. The point is…", ["A saddle", "A maximum", "A minimum"], 0, "It rises along one direction and falls along another."],
+ ["What does a Lagrange multiplier measure?", ["How much the optimal value improves as the constraint is relaxed", "The size of the gradient", "The number of constraints"], 0, "It is the shadow price of the constraint."]],
 ex: `<p>1. In the lab, pick Saddle and start exactly at (0, 0.5). Where does ascent go, and why does it never reach a peak?</p>
-<p>2. Find the maximum of f(x, y) = −x² − y² + 4x + 2y by setting both partials to zero.</p>
-<p>3. In Portfolio utility, set the step size to 3×. Does ascent still converge? Explain using the idea of overshooting.</p>`},
+<p>2. Find the maximum of f(x, y) = −x² − y² + 4x + 2y by setting both partials to zero, and confirm it with the Hessian test.</p>
+<p>3. In Portfolio utility, set the step size to 3×. Does ascent still converge? Explain using the idea of overshooting.</p>
+<p>4. Derive (3) for two assets with volatilities σ₁, σ₂ and correlation ρ, and show that the weight on asset 1 is (σ₂² − ρσ₁σ₂)/(σ₁² + σ₂² − 2ρσ₁σ₂). When is it negative?</p>
+<p>5. Maximise xy subject to x + y = 10 using a Lagrange multiplier. Then change the constraint to x + y = 10.1 and verify that the optimal value rises by about λ × 0.1.</p>`},
 
-{ id: "p1", track: "Physics", title: "Motion: kinematics", lead: "Position, velocity and acceleration are a function and its first two derivatives. Physics is where calculus first proves its worth.",
+{ id: "p1", track: "Physics", title: "Motion: kinematics", lead: "Kinematics describes motion without asking what causes it: where something is, how fast it moves and how its speed changes. This lesson defines position, velocity and acceleration as derivatives, derives the constant-acceleration equations by integration, treats projectiles by splitting motion into independent components, and shows why the same calculus of rates describes prices, returns and the momentum of a trend.",
 body: `<h3>The three quantities</h3>
-<p><b>Position</b> x(t). <b>Velocity</b> v = dx/dt, the slope of position. <b>Acceleration</b> a = dv/dt, the slope of velocity. Going the other way, integrating acceleration gives velocity, and integrating velocity gives position.</p>
+<p>Motion along a line is described by the <b>position</b> x(t) as a function of time. Its rate of change is the <b>velocity</b>, and the rate of change of velocity is the <b>acceleration</b>:</p>
+<p class="eq">v(t) = dx/dt,   a(t) = dv/dt = d²x/dt²<span>(1)</span></p>
+<p>Velocity is a <b>vector</b>: it has direction as well as size, and its size alone is the <b>speed</b>. A car rounding a bend at constant speed is accelerating, because the direction of its velocity changes. Average quantities are ratios over an interval, Δx/Δt and Δv/Δt; instantaneous quantities are their limits, which is exactly the derivative of the calculus lessons. Newton developed calculus in large part to describe motion, and kinematics is still the clearest place to see what a derivative means.</p>
+<div class="def"><b>Units.</b> Position in metres (m), velocity in metres per second (m/s), acceleration in metres per second squared (m/s²). Near Earth's surface, free fall has acceleration g ≈ 9.8 m/s² downward, independent of mass, as Galileo established.</div>
 <h3>Constant-acceleration equations</h3>
-<ul><li>v = v₀ + a·t</li><li>x = x₀ + v₀·t + ½·a·t²</li><li>v² = v₀² + 2a·Δx</li></ul>
-<p>All three come from integrating a constant acceleration once and then twice.</p>
+<p>Running (1) backward, integration recovers velocity from acceleration and position from velocity. With constant acceleration a, initial velocity v₀ and initial position x₀:</p>
+<p class="eq">v = v₀ + at,   x = x₀ + v₀t + ½at²<span>(2)</span></p>
+<p>Eliminating t between these gives a third relation that is useful when time is unknown,</p>
+<p class="eq">v² = v₀² + 2a(x − x₀)<span>(3)</span></p>
+<p>The ½at² term is the area of the triangle under a velocity line that rises at slope a, a direct picture of the Fundamental Theorem of Calculus: displacement is the area under the velocity graph.</p>
+<div class="wk"><p class="wkh">Worked example: stopping distance</p><p>A car travelling at 30 m/s (about 108 km/h) brakes at 6 m/s². From (3) with v = 0, the braking distance is v₀²/(2a) = 900/12 = 75 m. A driver who takes 1.5 s to react covers a further 45 m first, so the total is 120 m. Because distance grows with the square of speed, driving 20% faster increases the braking distance by 44%. The square law, not intuition, is what makes speed dangerous.</p></div>
 <h3>Projectiles: split into x and y</h3>
-<p>Horizontal and vertical motion are independent. Horizontally there's no force, so velocity is constant. Vertically, gravity gives a = −9.8 m/s². That independence (treat each dimension on its own, then combine) is the same trick as breaking a portfolio's risk into factors.</p>
+<p>In two dimensions, position, velocity and acceleration are vectors, and the key simplification is that perpendicular components evolve independently. A projectile launched at speed v₀ and angle θ, ignoring air resistance, has no horizontal acceleration and constant vertical acceleration −g:</p>
+<p class="eq">x = v₀ cos θ · t,   y = v₀ sin θ · t − ½gt²<span>(4)</span></p>
+<p>Setting y = 0 gives the flight time 2v₀ sin θ/g, and multiplying by the horizontal speed gives the <b>range</b>,</p>
+<p class="eq">R = v₀² sin 2θ / g<span>(5)</span></p>
+<p>The range is greatest at θ = 45°, where sin 2θ = 1, and is the same for complementary angles such as 30° and 60°, because sin 2θ = sin(180° − 2θ). The path, found by eliminating t from (4), is a parabola. Air resistance breaks the symmetry and lowers the best angle, which is why real projectile problems, like real markets, require numerical methods.</p>
 <h3>Graphs to read fluently</h3>
-<p>On a position-time graph, slope = velocity. On a velocity-time graph, slope = acceleration and <b>area = displacement</b>. AP exams test this constantly, and it's the derivative and integral ideas in physical form.</p>`,
-code: [["simulate a projectile", `g, dt = 9.8, 0.001
-x, y, vx, vy = 0, 0, 20*cos(th), 20*sin(th)
-while y >= 0:
-    x += vx*dt; y += vy*dt; vy -= g*dt`]],
-quiz: [
- ["A ball is thrown straight up at 19.6 m/s. Time to reach the top?", ["2 s", "1 s", "4 s"], 0, "v = v₀ − gt = 0 at t = 19.6/9.8."],
- ["On a velocity-time graph, the area under the line is…", ["Displacement", "Acceleration", "Force"], 0, "Integrating velocity gives position change."],
- ["Ignoring air, which launch angle from flat ground gives the longest range?", ["45°", "30°", "60°"], 0, "R = v²·sin(2θ)/g is largest when 2θ = 90°."]],
-ex: `<p>1. A car accelerates from rest at 3 m/s² for 5 s. How far does it go? Use x = ½at².</p>
-<p>2. In the lab at 20 m/s, compare 30° and 60°. Explain why they land at the same spot.</p>`},
-
-{ id: "p2", track: "Physics", title: "Forces and Newton's laws", lead: "Force causes acceleration. Write down every force, add them up, and the motion follows. It's the same habit as building a model from its parts.",
-body: `<h3>Newton's three laws</h3>
-<ol><li>An object keeps its velocity unless a net force acts on it (inertia).</li>
-<li><b>F_net = m·a</b>. Net force equals mass times acceleration.</li>
-<li>Forces come in equal and opposite pairs: you push the wall, the wall pushes you.</li></ol>
-<h3>The method: free-body diagrams</h3>
-<p>Draw the object, draw every force as an arrow (gravity mg, normal force, friction, tension, drag), add them as vectors, then set the total equal to ma. Most mechanics problems are this recipe.</p>
-<h3>Common forces</h3>
-<ul><li>Gravity near Earth: mg, with g = 9.8 m/s².</li>
-<li>Friction: f ≤ μ·N, where N is the normal force.</li>
-<li>Spring: F = −k·x (Hooke's law).</li>
-<li>Air drag: roughly k·v² at everyday speeds.</li></ul>
-<h3>Equilibrium and terminal velocity</h3>
-<p>When forces balance, acceleration is zero. A falling object speeds up until drag equals weight. In the lab that equation, m·dv/dt = mg − kv², is a differential equation solved step by step with Euler's method.</p>`,
-code: [["F = ma, stepped forward in time", `v = 0
-for _ in range(steps):
-    F = m*g - k*v**2        # net force
-    v += (F / m) * dt       # a = F/m`]],
-quiz: [
- ["A 2 kg box gets a 10 N net force. Acceleration?", ["5 m/s²", "20 m/s²", "0.2 m/s²"], 0, "a = F/m."],
- ["At terminal velocity, the net force is…", ["Zero", "mg", "Increasing"], 0, "Drag equals weight, so there's no acceleration."],
- ["You push on a wall with 50 N. The wall pushes on you with…", ["50 N", "0 N", "It depends on the wall's mass"], 0, "Newton's third law."]],
-ex: `<p>1. A 10 kg block on a frictionless 30° ramp. Draw the free-body diagram and find its acceleration down the ramp. (Hint: g·sin 30°.)</p>
-<p>2. In the lab, find the drag constant that gives a 10 kg object a terminal velocity of 10 m/s.</p>`},
-
-{ id: "p3", track: "Physics", title: "Energy and momentum", lead: "Conservation laws let you skip the messy middle. If something is conserved, compare before and after.",
-body: `<h3>Energy</h3>
-<p><b>Kinetic energy</b> KE = ½mv². <b>Gravitational potential energy</b> PE = mgh. <b>Work</b> W = F·d is energy transferred by a force. Without friction, KE + PE stays constant: a dropped ball turns height into speed, v = √(2gh).</p>
-<h3>Momentum</h3>
-<p>p = m·v. If no outside force acts, the total momentum of a system never changes. <b>Impulse</b> F·Δt = Δp, which is why airbags work: a longer stop means a smaller force.</p>
-<h3>Collisions</h3>
-<p>Momentum is <b>always</b> conserved in a collision. Kinetic energy is conserved only in elastic collisions. In inelastic ones some turns into heat and sound, and the most is lost when the objects stick together.</p>
+<p>Three graphs carry the same information in different forms. On a position-time graph, the slope is the velocity and the curvature reveals acceleration. On a velocity-time graph, the slope is the acceleration and the area underneath is the displacement. On an acceleration-time graph, the area is the change in velocity. Moving between them is differentiation in one direction and integration in the other. A common error is to read a velocity graph as a picture of the path: a falling, then rising velocity line describes something slowing, stopping and reversing, not a valley.</p>
 <h3>The quant connection</h3>
-<p>Conservation-style thinking shows up as <b>accounting identities</b>: a portfolio's P&L must equal the sum of its positions' P&L; a hedged book's total delta adds up across legs. When numbers don't balance, there's a bug. That's the "momentum check" of finance code.</p>`,
-code: [["check conservation in a sim", `p_before = m1*v1 + m2*v2
-p_after  = m1*u1 + m2*u2
-assert abs(p_before - p_after) < 1e-9   # if this fails, the code is wrong`]],
+<p>Financial time series are read with the same vocabulary. A price series is a position; its return per period is a velocity; the change in that return over time is an acceleration. Momentum signals measure the trailing velocity of prices, and some trend-following systems compare short and long moving averages precisely to estimate whether that velocity is rising or falling. The analogy has limits that later lessons make precise. Prices are noisy, so estimating a velocity requires averaging over many periods, and a price path, like Brownian motion, has no well-defined instantaneous velocity at all. The statistics of trends, rather than the calculus of smooth motion, decide whether such a signal is real.</p>`,
+code: [["Kinematics by integration and the projectile range", `import numpy as np
+
+dt, a, v, x = 0.001, -6.0, 30.0, 0.0
+while v > 0:                       # numerical integration of (1)
+    x += v * dt; v += a * dt
+x                                  # ≈ 75 m, matching v0²/(2a)
+
+g, v0 = 9.8, 20.0
+for deg in [30, 45, 60]:
+    th = np.radians(deg)
+    print(deg, v0**2 * np.sin(2 * th) / g)   # (5): 30° and 60° land together`]],
 quiz: [
- ["A 2 kg ball at 3 m/s. Kinetic energy?", ["9 J", "6 J", "18 J"], 0, "½·2·9."],
- ["In a perfectly inelastic collision, what is still conserved?", ["Momentum", "Kinetic energy", "Neither"], 0, "Momentum survives every collision without outside forces."],
- ["Dropped from 5 m, ignoring air: speed at the ground?", ["About 9.9 m/s", "49 m/s", "5 m/s"], 0, "v = √(2gh) = √98."]],
+ ["A velocity-time graph is a straight line rising from 0 to 20 m/s over 4 s. How far did the object travel?", ["40 m", "80 m", "20 m"], 0, "Displacement is the area under the line: ½ × 4 × 20."],
+ ["A car's speed rises by 20%. By how much does its braking distance rise, at the same deceleration?", ["About 44%", "20%", "40%"], 0, "Distance is v²/(2a), and 1.2² = 1.44."],
+ ["Why do 30° and 60° launches land at the same point?", ["sin 2θ is the same for complementary angles", "Air resistance cancels", "They have the same flight time"], 0, "From the range formula (5); their flight times differ."],
+ ["A car drives around a circle at constant speed. Is it accelerating?", ["Yes: its velocity's direction changes", "No: its speed is constant", "Only if it brakes"], 0, "Velocity is a vector."]],
+ex: `<p>1. A car accelerates from rest at 3 m/s² for 5 s. How far does it go? Use x = ½at².</p>
+<p>2. In the lab at 20 m/s, compare 30° and 60°. Explain why they land at the same spot, and which one is in the air longer.</p>
+<p>3. Derive (3) by eliminating t from the two equations in (2).</p>
+<p>4. Derive the range formula (5) from (4), and show by differentiating with respect to θ that 45° maximises it.</p>`},
+
+{ id: "p2", track: "Physics", title: "Forces and Newton's laws", lead: "Newton's laws turn kinematics into prediction: given the forces on a body, they determine its motion. This lesson states the three laws and what each actually asserts, develops the free-body method, catalogues the common forces, derives terminal velocity from a differential equation, and draws the analogy between forces and the pressures that move prices, along with where that analogy breaks.",
+body: `<h3>Newton's three laws</h3>
+<p>Newton's <i>Principia</i> (1687) organised mechanics around three laws.</p>
+<ol><li><b>Inertia.</b> A body moves at constant velocity, possibly zero, unless a net force acts on it. This defines the frames of reference, called inertial frames, in which the other laws hold.</li>
+<li><b>Force and acceleration.</b> The net force on a body equals its mass times its acceleration:
+<p class="eq">∑F = m a<span>(1)</span></p>
+Force is measured in newtons: 1 N accelerates 1 kg at 1 m/s². More generally, force is the rate of change of momentum, F = dp/dt, a form that also covers changing mass.</li>
+<li><b>Action and reaction.</b> When body A exerts a force on body B, B exerts an equal and opposite force on A. The two forces act on different bodies, so they never cancel each other in the analysis of one body.</li></ol>
+<p>The second law is a differential equation. Since a = d²x/dt², knowing the forces as a function of position and velocity determines the entire future motion from initial conditions. This determinism became the model of scientific explanation for two centuries.</p>
+<h3>The method: free-body diagrams</h3>
+<p>Problems in mechanics are solved by a disciplined procedure. Isolate one body. Draw every force acting <i>on</i> it, and only those. Choose axes, usually along and perpendicular to the direction of motion. Write ∑F = ma separately for each axis, and solve. Most errors come from skipping a step: including a force the body exerts on something else, forgetting the normal force, or resolving a force along the wrong axis.</p>
+<div class="wk"><p class="wkh">Worked example: a block on a ramp with friction</p><p>A 10 kg block sits on a 30° ramp with coefficient of kinetic friction 0.2. Along the ramp, gravity contributes mg sin 30° = 49 N downhill. Perpendicular to the ramp, the normal force balances mg cos 30° ≈ 84.9 N, so friction is 0.2 × 84.9 ≈ 17.0 N uphill. The net force is 32.0 N, and the acceleration is 3.2 m/s². Without friction it would be g sin 30° = 4.9 m/s². The block slides at all only if tan 30° ≈ 0.58 exceeds the coefficient of static friction.</p></div>
+<h3>Common forces</h3>
+<ul><li><b>Weight:</b> W = mg, directed downward.</li>
+<li><b>Normal force:</b> the push of a surface, perpendicular to it, whatever size prevents penetration.</li>
+<li><b>Friction:</b> parallel to the surface, opposing sliding. Static friction can rise to μ<sub>s</sub>N; kinetic friction is about μ<sub>k</sub>N.</li>
+<li><b>Tension:</b> the pull of a rope or string along its length.</li>
+<li><b>Spring force:</b> F = −kx, Hooke's law, proportional to the displacement and directed back toward equilibrium.</li>
+<li><b>Drag:</b> resistance from a fluid, roughly proportional to speed at low speeds and to the square of speed at high speeds.</li></ul>
+<h3>Equilibrium and terminal velocity</h3>
+<p>If the net force is zero, the acceleration is zero: a body in <b>equilibrium</b> is at rest or moves at constant velocity. A falling object with linear drag illustrates how equilibrium can be approached rather than imposed. With drag force −bv, the second law reads</p>
+<p class="eq">m dv/dt = mg − bv<span>(2)</span></p>
+<p>This is the mean-reversion equation of the differential equations lesson, with the velocity pulled toward the level at which forces balance, the <b>terminal velocity</b> v<sub>T</sub> = mg/b. Its solution is v(t) = v<sub>T</sub>(1 − e<sup>−bt/m</sup>), approaching v<sub>T</sub> with time constant m/b. With quadratic drag, as for a skydiver, v<sub>T</sub> = √(mg/c), roughly 55 m/s in a belly-down position.</p>
+<h3>Forces and markets</h3>
+<p>Traders talk of buying and selling "pressure" and of prices "seeking equilibrium", and some models take the analogy seriously. In the price-impact models of the microstructure lessons, net order flow acts like a force: it moves price in proportion to its size, and liquidity plays the role of inverse mass, so deep markets move less for the same order. Mean-reverting spreads behave like a spring returning toward equilibrium. The analogy fails in two important ways. Markets have no inertia in Newton's sense, because price changes are close to unpredictable rather than persistent, and the "forces" are themselves the decisions of people who anticipate one another. A model that treats market participants like particles ignores the reflexive feedback that produces bubbles and crashes. Physics supplies a useful language for markets, and the empirical lessons decide where it applies.</p>`,
+code: [["Terminal velocity by Euler integration", `import numpy as np
+
+m, g, b, dt = 10.0, 9.8, 4.0, 0.01
+v, t = 0.0, 0.0
+for _ in range(2000):
+    v += dt * (g - b * v / m)        # (2)
+    t += dt
+vT = m * g / b
+v, vT, vT * (1 - np.exp(-b * t / m))   # numerical, terminal, exact`]],
+quiz: [
+ ["A 2 kg object experiences a net force of 10 N. What is its acceleration?", ["5 m/s²", "20 m/s²", "0.2 m/s²"], 0, "a = F/m."],
+ ["A book rests on a table. The reaction to the Earth's gravitational pull on the book is…", ["The book's gravitational pull on the Earth", "The table's normal force on the book", "The book's weight"], 0, "Action-reaction pairs act on different bodies."],
+ ["With linear drag, what is the terminal velocity of a falling mass m?", ["mg/b", "√(mg/b)", "bg/m"], 0, "Set mg − bv = 0."],
+ ["On a frictionless 30° ramp, the acceleration down the ramp is…", ["g sin 30° = 4.9 m/s²", "g = 9.8 m/s²", "g cos 30° ≈ 8.5 m/s²"], 0, "Only the component of weight along the ramp drives the motion."]],
+ex: `<p>1. A 10 kg block on a frictionless 30° ramp. Draw the free-body diagram and find its acceleration down the ramp. (Hint: g·sin 30°.)</p>
+<p>2. In the lab, find the drag constant that gives a 10 kg object a terminal velocity of 10 m/s.</p>
+<p>3. Solve (2) by separation of variables and show that v(t) = v<sub>T</sub>(1 − e<sup>−bt/m</sup>). How long until the object reaches 95% of terminal velocity?</p>
+<p>4. Two blocks of 3 kg and 2 kg hang over a frictionless pulley (an Atwood machine). Draw a free-body diagram for each, and find the acceleration and the tension in the string.</p>`},
+
+{ id: "p3", track: "Physics", title: "Energy and momentum", lead: "Two quantities are conserved through the most complicated interactions: momentum always, energy always in total, though it may change form. This lesson derives the work-energy theorem and momentum conservation from Newton's laws, solves elastic and inelastic collisions, explains Noether's insight that each conservation law reflects a symmetry, and considers what, if anything, is conserved in markets.",
+body: `<h3>Energy</h3>
+<p>When a force F moves a body through a displacement dx, it does <b>work</b> F·dx. Integrating Newton's second law along the path gives the <b>work-energy theorem</b>: the net work done on a body equals the change in its <b>kinetic energy</b>,</p>
+<p class="eq">W<sub>net</sub> = ΔK,   K = ½ m v²<span>(1)</span></p>
+<p>The derivation is a single substitution: ∫F dx = ∫m (dv/dt) dx = ∫m v dv = ½mv² evaluated between the endpoints. Some forces, such as gravity and springs, do work that depends only on the start and end points, not on the path. For these <b>conservative</b> forces the work can be stored as <b>potential energy</b> U, with U = mgh for gravity near the Earth and U = ½kx² for a spring, and in the absence of other forces the total mechanical energy</p>
+<p class="eq">E = K + U<span>(2)</span></p>
+<p>is constant. Friction and drag are not conservative: they convert mechanical energy into heat. The total energy, counting heat, is still conserved, which is the first law of thermodynamics.</p>
+<div class="wk"><p class="wkh">Worked example: speed from height</p><p>A roller-coaster car starts at rest 45 m above the lowest point. Ignoring friction, energy conservation gives ½mv² = mgh, so v = √(2gh) = √(2 × 9.8 × 45) ≈ 29.7 m/s, whatever the shape of the track. Solving the same problem with forces would require the track's exact geometry. Conservation laws are powerful precisely because they skip the details.</p></div>
+<h3>Momentum</h3>
+<p>A body's <b>momentum</b> is p = mv, and Newton's second law in general form is F = dp/dt. For two bodies interacting, the third law makes the forces they exert on each other equal and opposite, so their momentum changes are equal and opposite, and the total does not change:</p>
+<p class="eq">m₁v₁ + m₂v₂ = m₁v₁′ + m₂v₂′<span>(3)</span></p>
+<p>The argument extends to any number of bodies: internal forces cancel in pairs, so the total momentum of an isolated system is conserved, whatever happens inside it. The product of force and the time it acts, the <b>impulse</b>, equals the change in momentum, which is why airbags and crumple zones lengthen the duration of a collision: the same momentum change over a longer time means a smaller force.</p>
+<h3>Collisions</h3>
+<p>Momentum is conserved in every collision; kinetic energy is conserved only in <b>elastic</b> ones. The <b>coefficient of restitution</b> e, the ratio of separation speed to approach speed, measures elasticity, with e = 1 for perfectly elastic and e = 0 for perfectly inelastic collisions in which the bodies stick together. For a perfectly inelastic collision, (3) gives the common final velocity directly,</p>
+<p class="eq">v′ = (m₁v₁ + m₂v₂) / (m₁ + m₂)<span>(4)</span></p>
+<p>and the kinetic energy lost goes into deformation, heat and sound. In an elastic collision between equal masses with one at rest, the moving body stops and the other leaves at its speed, exactly as the lab shows and as a Newton's cradle displays. The centre-of-mass frame, in which total momentum is zero, makes these results easiest to derive.</p>
+<h3>Symmetry and conservation</h3>
+<p>Why should energy and momentum be conserved at all? Emmy Noether proved in 1918 that every continuous symmetry of a physical system's laws corresponds to a conserved quantity. If the laws are the same today as tomorrow, energy is conserved; if they are the same here as there, momentum is conserved; if they are the same in every direction, angular momentum is conserved. Noether's theorem is among the deepest results of mathematical physics: conservation laws are not separate facts about nature but consequences of its symmetries.</p>
+<h3>The quant connection</h3>
+<p>Markets have conserved quantities of a narrower, accounting kind. Every trade has a buyer and a seller, so net positions across all participants sum to zero, as Sharpe's arithmetic of active management uses. In derivatives markets, every option bought is an option sold, so the total gamma of all participants is zero, and when dealers are net short gamma their hedging amplifies moves for everyone else. Money and risk can be transferred, but in a closed accounting system they cannot be created. What markets lack is a conserved "energy" with a symmetry behind it: prices are not invariant under time shifts, because the information and the participants change. Attempts to apply physical conservation laws to price dynamics directly, beyond accounting identities, have not produced reliable predictions.</p>`,
+code: [["Collisions with a coefficient of restitution", `def collide(m1, v1, m2, v2, e):
+    p = m1 * v1 + m2 * v2
+    v1p = (p + m2 * e * (v2 - v1)) / (m1 + m2)
+    v2p = (p + m1 * e * (v1 - v2)) / (m1 + m2)
+    return v1p, v2p
+
+collide(1, 6, 1, 0, 1.0)            # (0, 6): equal masses swap velocities
+v = collide(1000, 20, 1500, 0, 0.0) # stick together, (4): 8 m/s each
+KE0 = 0.5 * 1000 * 20**2
+KE1 = 0.5 * 2500 * v[0]**2
+KE0 - KE1                            # energy lost to deformation and heat`]],
+quiz: [
+ ["A car starts at rest 20 m above the bottom of a frictionless track. Its speed at the bottom is about…", ["19.8 m/s", "9.8 m/s", "196 m/s"], 0, "v = √(2gh) = √392."],
+ ["In which collisions is momentum conserved?", ["All collisions of an isolated system", "Only elastic ones", "Only perfectly inelastic ones"], 0, "Internal forces cancel in pairs; kinetic energy is what may be lost."],
+ ["Why do airbags reduce injuries?", ["They lengthen the collision, lowering the force for the same momentum change", "They reduce the passenger's momentum change", "They absorb all the kinetic energy instantly"], 0, "Impulse F·Δt equals Δp."],
+ ["According to Noether's theorem, energy conservation follows from…", ["The laws of physics being the same at all times", "The laws being the same in all places", "The third law"], 0, "Time-translation symmetry implies energy conservation."]],
 ex: `<p>1. In the lab, set equal masses, cart 1 at 6 m/s, cart 2 at rest, e = 1. What happens? Now try e = 0.</p>
-<p>2. A 1,000 kg car at 20 m/s hits a parked 1,500 kg car and they lock together. Speed just after? How much kinetic energy was lost?</p>`},
+<p>2. A 1,000 kg car at 20 m/s hits a parked 1,500 kg car and they lock together. What is their speed just after? How much kinetic energy was lost?</p>
+<p>3. Derive the work-energy theorem (1) from F = m dv/dt by changing the variable of integration from x to v.</p>
+<p>4. For an elastic collision with cart 2 initially at rest, use (3) and conservation of kinetic energy to show v₁′ = (m₁ − m₂)v₁/(m₁ + m₂). What happens when m₁ is much smaller than m₂?</p>`},
 
-{ id: "p4", track: "Physics", title: "Oscillations and springs", lead: "A restoring force that grows with distance makes things oscillate. Add friction and you get damped mean reversion, the most-used shape in stat arb.",
+{ id: "p4", track: "Physics", title: "Oscillations and springs", lead: "Anything pulled back toward equilibrium in proportion to its displacement oscillates, and the same equation describes springs, pendulums, circuits and, with noise added, mean-reverting spreads. This lesson derives simple harmonic motion from Hooke's law, solves the damped oscillator and its three regimes, explains resonance, and shows why the choice of numerical method decides whether a long simulation conserves energy.",
 body: `<h3>Simple harmonic motion</h3>
-<p>A spring pulls back with F = −kx. Newton's law gives m·x″ = −kx, whose solution is a sine wave with period <b>T = 2π√(m/k)</b>. A pendulum at small angles does the same thing with T = 2π√(L/g). Energy sloshes between the spring (½kx²) and motion (½mv²).</p>
+<p>A mass m on a spring with stiffness k feels the restoring force F = −kx. Newton's second law gives</p>
+<p class="eq">m d²x/dt² = −kx,   so   d²x/dt² = −ω²x with ω = √(k/m)<span>(1)</span></p>
+<p>Its solutions are x(t) = A cos(ωt + φ): sinusoidal oscillation with <b>angular frequency</b> ω, <b>period</b> T = 2π/ω and amplitude A and phase φ set by the initial conditions. The period does not depend on the amplitude, the property that made pendulum clocks accurate. A stiffer spring oscillates faster and a heavier mass slower.</p>
+<p>Equation (1) is far more general than springs. Near the bottom of any smooth potential well, the potential energy is approximately quadratic by Taylor's theorem, U ≈ U₀ + ½U″(x₀)(x − x₀)², so the restoring force is approximately linear and small oscillations about any stable equilibrium are harmonic. This is why the harmonic oscillator is the first model physicists reach for, from molecules to bridges.</p>
+<p>Energy moves back and forth between the spring and the mass. The total E = ½mv² + ½kx² = ½kA² stays constant, with all of it potential at the turning points and all of it kinetic at equilibrium.</p>
 <h3>Damping</h3>
-<p>Add friction −c·v and the oscillation decays. The damping ratio ζ = c / (2√(mk)) decides the behaviour:</p>
-<ul><li>ζ &lt; 1, <b>underdamped</b>: rings while it settles.</li>
-<li>ζ = 1, <b>critically damped</b>: fastest return with no overshoot (car shocks, door closers).</li>
-<li>ζ &gt; 1, <b>overdamped</b>: slow crawl back.</li></ul>
+<p>Real oscillators lose energy. Adding a damping force −c v gives</p>
+<p class="eq">m x″ + c x′ + k x = 0<span>(2)</span></p>
+<p>Trying solutions of the form e<sup>st</sup> turns this into the quadratic ms² + cs + k = 0. The behaviour depends on the <b>damping ratio</b> ζ = c/(2√(mk)).</p>
+<ul><li><b>Underdamped</b> (ζ &lt; 1): oscillation inside a decaying envelope e<sup>−ζωt</sup>.</li>
+<li><b>Critically damped</b> (ζ = 1): the fastest return to equilibrium without overshooting. Door closers, car suspensions and instrument needles are designed near this point.</li>
+<li><b>Overdamped</b> (ζ &gt; 1): a slow, creeping return with no oscillation.</li></ul>
+<div class="wk"><p class="wkh">Worked example: designing for critical damping</p><p>A 1 kg mass on a spring with k = 10 N/m has ω = √10 ≈ 3.16 rad/s and a period of about 1.99 s. Critical damping requires c = 2√(mk) = 2√10 ≈ 6.32 N·s/m. With half that damping, ζ = 0.5, the mass overshoots and the amplitude falls by a factor of about e<sup>−3.6</sup> ≈ 0.03 over each damped cycle of 2.3 s, so it is nearly still after one swing. With double, ζ = 2, it never overshoots but takes noticeably longer to settle.</p></div>
+<h3>Driven oscillations and resonance</h3>
+<p>When an oscillator is pushed periodically at frequency Ω, its steady-state amplitude depends on how close Ω is to the natural frequency ω. With light damping, driving near ω produces <b>resonance</b>: a large response from a small force. Resonance is useful in radios and musical instruments and destructive in structures; the Millennium Bridge in London swayed on its opening day in 2000 because pedestrians, adjusting their steps to its motion, drove it near its lateral natural frequency. Damping limits the peak, and the sharpness of resonance is measured by the quality factor Q ≈ 1/(2ζ).</p>
+<h3>Numerical integration and energy drift</h3>
+<p>Simulating (1) with the simple Euler method multiplies the energy by a factor slightly greater than one at every step, (1 + ω²Δt²), so the simulated orbit spirals outward even though the true one is closed. A small change, updating velocity first and then position with the new velocity, gives the <b>symplectic Euler</b> method, which keeps the energy oscillating near its true value forever. Symplectic methods respect the geometric structure of mechanics and are standard for long simulations, from planetary orbits to molecular dynamics. The general lesson applies in finance too: a scheme can be accurate step by step yet accumulate a systematic bias over many steps, so long Monte Carlo simulations should check that known conserved or expected quantities stay where theory says.</p>
 <h3>Why a quant should care</h3>
-<p>Heavily damped mean reversion is exactly the Ornstein-Uhlenbeck process from the Calculus track: a spread pulled back toward its average and kicked around by noise. Pairs trading bets that the spring is real and hasn't snapped. The spring-and-damper picture also builds intuition for feedback loops, like how fast a volatility-targeting fund's exposure adjusts.</p>`,
-code: [["a damped spring in code", `x, v = 1.0, 0.0
-for _ in range(steps):
-    a = (-k*x - c*v) / m
-    v += a*dt; x += v*dt      # semi-implicit Euler: keeps energy honest`]],
-quiz: [
- ["Mass 1 kg, spring k = 4 N/m. Period?", ["π ≈ 3.14 s", "2 s", "0.5 s"], 0, "2π√(1/4) = π."],
- ["Quadrupling the mass changes the period by…", ["2×", "4×", "Nothing"], 0, "The period scales with √m."],
- ["The damping that returns to rest fastest without overshooting is…", ["Critical damping (ζ = 1)", "Zero damping", "Heavy overdamping"], 0, "Overdamped is slower, underdamped overshoots."]],
-ex: `<p>1. In the lab, find the damping c that makes ζ = 1 for m = 1, k = 10. Check: c = 2√(mk).</p>
-<p>2. With c = 0, is total energy exactly flat in the lab? Small drift reveals the error in the numerical method. Why does that matter for long simulations?</p>`},
+<p>The damped oscillator with a random force added is the discrete analogue of the Ornstein-Uhlenbeck process: a quantity pulled back toward equilibrium and kicked by noise. Pairs spreads, volatility and interest rates are modelled this way, and the overdamped case, in which the pull acts on the level rather than the acceleration, is exactly the mean reversion of the differential equations lesson. Two ideas carry over directly. The return time, set by the damping ratio here and the half-life there, determines whether a deviation is worth trading. And the natural frequency of a system matters when something else drives it periodically, as when hedging flows recur at options expiries.</p>`,
+code: [["Explicit Euler drifts; symplectic Euler conserves energy", `m, k, dt, n = 1.0, 10.0, 0.01, 20000
 
-{ id: "p5", track: "Physics", title: "Diffusion and Brownian motion", lead: "Physics gave finance its central model. Random molecular kicks and random price changes follow the same math.",
-body: `<h3>The history</h3>
-<p>In 1827 botanist Robert Brown saw pollen grains jiggling in water. In 1900 <b>Louis Bachelier</b>, in a thesis on the Paris stock exchange, modelled prices as a random walk. That was five years before <b>Einstein's</b> 1905 paper explained Brownian motion as molecules bumping the grains. Finance got there first.</p>
-<h3>The two key facts</h3>
-<ul><li><b>Spread grows like √t.</b> After t random ±1 steps, the typical distance is √t. That's why volatility scales with the square root of time: annual vol ≈ daily vol × √252.</li>
-<li><b>Sums of many small random kicks become normal</b> (the Central Limit Theorem). That's why the bell curve appears everywhere, and also why fat tails mean the kicks <i>aren't</i> small and independent.</li></ul>
-<h3>The heat equation</h3>
-<p>The probability cloud of a diffusing particle obeys the heat equation ∂u/∂t = D·∂²u/∂x². Black-Scholes, after a change of variables, <b>is</b> the heat equation. Mathematically, option pricing is a heat-flow problem.</p>
-<h3>Where physics stops and finance starts</h3>
-<p>Molecules don't react to each other's forecasts; traders do. Markets have fat tails, volatility clusters and crashes that pure diffusion never produces. That's why the Math toolkit track exists: the physics model is the starting point, not the answer.</p>`,
-code: [["√t in three lines", `import numpy as np
-steps = np.random.choice([-1, 1], size=(10000, 400))
-paths = steps.cumsum(axis=1)
-paths[:, 99].std(), paths[:, 399].std()   # ≈ 10 and ≈ 20`]],
+def run(symplectic):
+    x, v = 1.0, 0.0
+    for _ in range(n):
+        if symplectic:
+            v -= k / m * x * dt; x += v * dt          # velocity first
+        else:
+            x, v = x + v * dt, v - k / m * x * dt     # both from old values
+    return 0.5 * m * v**2 + 0.5 * k * x**2
+
+E0 = 0.5 * k
+run(False) / E0, run(True) / E0      # explicit grows steadily; symplectic stays ≈ 1`]],
 quiz: [
- ["Daily volatility 1%. Rough annual volatility?", ["About 16%", "252%", "About 1%"], 0, "1% × √252 ≈ 15.9%."],
- ["A random walk's spread after 400 steps vs after 100 steps?", ["Twice as big", "Four times as big", "The same"], 0, "√400 / √100 = 2."],
- ["Who first modelled stock prices as a random walk?", ["Louis Bachelier, 1900", "Albert Einstein, 1905", "Fischer Black, 1973"], 0, "Bachelier's thesis predates Einstein's Brownian-motion paper."]],
+ ["A mass of 4 kg on a spring with k = 100 N/m oscillates with angular frequency…", ["5 rad/s", "25 rad/s", "0.2 rad/s"], 0, "ω = √(k/m) = √25."],
+ ["Doubling the amplitude of a simple harmonic oscillator changes its period by…", ["Nothing", "A factor of 2", "A factor of √2"], 0, "The period depends only on m and k."],
+ ["A critically damped oscillator…", ["Returns to equilibrium fastest without overshooting", "Oscillates forever", "Never returns to equilibrium"], 0, "ζ = 1 separates oscillation from creeping."],
+ ["Why does explicit Euler make a simulated spring gain energy?", ["Each step multiplies the energy by 1 + ω²Δt²", "Rounding errors only", "The spring constant changes"], 0, "Symplectic Euler avoids the drift."]],
+ex: `<p>1. In the lab, find the damping c that makes ζ = 1 for m = 1, k = 10. Check: c = 2√(mk).</p>
+<p>2. With c = 0, is total energy exactly flat in the lab? Small drift reveals the error in the numerical method. Why does that matter for long simulations?</p>
+<p>3. Substitute x = e<sup>st</sup> into (2) and solve for s. Show that the roots are complex exactly when ζ &lt; 1, and identify the decay rate and oscillation frequency.</p>
+<p>4. Show by Taylor expansion that small oscillations of a pendulum of length L about the bottom have period 2π√(L/g). Why does the approximation fail for large swings?</p>`},
+
+{ id: "p5", track: "Physics", title: "Diffusion and Brownian motion", lead: "The jittering of pollen grains in water and the jittering of stock prices are described by the same mathematics, and finance discovered it first. This lesson traces the history from Bachelier to Einstein and Perrin, derives the square-root law from a random walk, connects it to the heat equation, defines Brownian motion precisely, and states where the physical model of prices stops working.",
+body: `<h3>The history</h3>
+<p>In 1827 the botanist Robert Brown observed pollen particles in water moving in ceaseless, erratic jumps. The explanation took nearly eighty years. In 1900 Louis Bachelier, a French doctoral student, modelled prices on the Paris Bourse as a random walk in his thesis <i>Théorie de la spéculation</i>, developing much of the mathematics of Brownian motion and deriving option prices from it. His work was largely ignored for half a century. In 1905, independently, Albert Einstein showed that Brown's motion is the visible result of countless collisions with water molecules, and predicted how far particles should spread. Jean Perrin's experiments of 1908 confirmed the prediction and, through it, the existence of atoms, for which he received the 1926 Nobel Prize. Bachelier's thesis was rediscovered by economists in the 1950s, and Samuelson's modification to multiplicative, geometric Brownian motion became the basis of Black-Scholes.</p>
+<h3>The two key facts</h3>
+<p>Consider a <b>random walk</b>: at each time step τ, a particle moves a distance a left or right with equal probability, independently of previous steps. After n steps its position is the sum of n independent ±a terms, so its mean is zero and its variance is na². Writing t = nτ,</p>
+<p class="eq">E[x(t)] = 0,   Var[x(t)] = (a²/τ) t = 2Dt<span>(1)</span></p>
+<p>where D = a²/(2τ) is the <b>diffusion coefficient</b>. Two facts follow. First, the typical distance travelled grows with the <b>square root of time</b>, not with time: four times as long gives only twice the spread. Second, by the central limit theorem, the distribution of position after many steps is approximately <b>normal</b>, whatever the distribution of individual steps, provided they are independent with finite variance.</p>
+<div class="wk"><p class="wkh">Worked example: scaling volatility</p><p>A stock's daily returns have standard deviation 1.2% and are approximately independent. Over a year of 252 trading days the variance scales by 252, so annual volatility is 1.2% × √252 ≈ 19%. Over a month of 21 days it is 1.2% × √21 ≈ 5.5%. This square-root-of-time rule is used everywhere in risk management, and the lesson on autocorrelation shows how it fails: if returns trend, volatility grows faster than √t; if they mean-revert, slower.</p></div>
+<h3>The heat equation</h3>
+<p>Instead of following one particle, track the density p(x, t) of many. Counting how much probability flows into and out of a small interval during one step and expanding to second order with Taylor's theorem gives the <b>diffusion equation</b>, identical to the heat equation:</p>
+<p class="eq">∂p/∂t = D ∂²p/∂x²<span>(2)</span></p>
+<p>Its solution starting from a single point is the normal density with variance 2Dt, the same answer as (1) reached from a different direction. The second derivative has a clear meaning: density rises where the curve is concave up, a local dip that neighbours fill in, and falls where it is concave down, a peak that spreads out. The Black-Scholes equation transforms into exactly this equation, so option value diffuses backward from the payoff at expiry as heat diffuses from a hot spot.</p>
+<h3>Brownian motion defined</h3>
+<p>Taking the step size and time step to zero together, with a²/τ fixed, the random walk converges to <b>Brownian motion</b> W(t), or the Wiener process, after Norbert Wiener, who constructed it rigorously in 1923. It is characterised by four properties: W(0) = 0; increments over non-overlapping intervals are independent; W(t) − W(s) is normal with mean zero and variance t − s; and paths are continuous. Its paths are also nowhere differentiable, and its quadratic variation over [0, t] equals t: the sum of squared increments does not vanish as the steps shrink. That last property is the reason Itô's lemma has its extra term.</p>
+<p>Stock prices are modelled not by W itself, which can become negative, but by <b>geometric Brownian motion</b>, dS = μS dt + σS dW, under which log prices diffuse and prices stay positive.</p>
+<h3>Where physics stops and finance starts</h3>
+<p>The physical model rests on independent, identically distributed molecular kicks, and molecules do not read the news. Real returns violate the model in measurable ways. Their tails are far fatter than normal, as the lesson on fat tails showed with the 1987 crash. Their volatility clusters: calm and turbulent periods persist, so increments are uncorrelated but not independent. Mandelbrot (1963) argued from cotton prices that returns were better described by distributions with infinite variance, and although that extreme view has not held, his critique of the normal model has. Large moves also come from news arriving in discrete jumps, and the market's participants respond to prices themselves, a feedback with no counterpart in a glass of water. Brownian motion remains the reference model for prices, exactly as an ideal gas is for real gases: the starting point from which the interesting deviations are measured.</p>`,
+code: [["Random walks spread like √t", `import numpy as np
+rng = np.random.default_rng(0)
+
+paths = rng.choice([-1, 1], size=(20_000, 400)).cumsum(axis=1)
+for t in [25, 100, 400]:
+    print(t, paths[:, t - 1].std(), np.sqrt(t))   # spread tracks √t
+
+daily = 0.012
+daily * np.sqrt(252), daily * np.sqrt(21)          # ≈ 19% a year, 5.5% a month`]],
+quiz: [
+ ["A random walk's spread after 100 steps is 10 units. After 400 steps it is about…", ["20 units", "40 units", "10 units"], 0, "Spread grows like √t: √4 = 2."],
+ ["A strategy's daily volatility is 1%. Assuming independent days, its annual volatility is about…", ["16%", "252%", "1%"], 0, "1% × √252 ≈ 15.9%."],
+ ["Who first developed the mathematics of Brownian motion to model prices?", ["Louis Bachelier, in 1900", "Albert Einstein, in 1905", "Fischer Black, in 1973"], 0, "His thesis predated Einstein's paper by five years."],
+ ["Real returns depart from Brownian motion most clearly through…", ["Fat tails and volatility clustering", "Being perfectly predictable", "Having zero variance"], 0, "Increments are roughly uncorrelated but not independent or normal."]],
 ex: `<p>1. In the lab, compare the spread at 25, 100 and 400 steps. Do they follow √t?</p>
 <p>2. A strategy's monthly volatility is 3%. Estimate its yearly volatility, and say what assumption you made.</p>
-<details><summary>Hint for 2</summary><p>√12. The assumption is that months are independent, which fails when returns are autocorrelated (Strategies track).</p></details>`},
+<details><summary>Hint for 2</summary><p>√12. The assumption is that months are independent, which fails when returns are autocorrelated (Strategies track).</p></details>
+<p>3. Derive (2): write p(x, t + τ) = ½p(x − a, t) + ½p(x + a, t), expand both sides with Taylor's theorem, and take the limit with a²/τ fixed.</p>
+<p>4. Verify by differentiation that p(x, t) = (4πDt)<sup>−1/2</sup> e<sup>−x²/(4Dt)</sup> satisfies (2).</p>`},
 
 { id: "s1", track: "Prob", title: "Counting and combinatorics", lead: "Most probability questions are counting questions in disguise: count the outcomes you want, divide by all the outcomes.",
 body: `<h3>The two counting tools</h3>
@@ -4906,18 +5150,18 @@ const KEY = {
   l10: ["Two writers on one file without a lock lose data (a race condition).", "Write a temp file, then rename it, so a crash never leaves a half-written file.", "Boring reliability work is what keeps a research record trustworthy."],
   l11: ["A language model should only explain numbers you give it, never invent them (grounding).", "Context limits can silently cut off input, so test with a planted fact.", "Treat model output as a draft to verify, not a source of truth."],
   l12: ["An eval is a test suite for AI output: fixed inputs, automatic graders.", "Check facts against the source data, not against how fluent the text sounds.", "Run evals on every change, or quality drifts without anyone noticing."],
-  c1: ["A derivative is the instantaneous rate of change: the slope of the tangent line.", "It's the limit of the slope between two points as they squeeze together.", "Financial sensitivities like delta and duration are derivatives."],
-  c2: ["The power, product and chain rules differentiate almost anything.", "Maximums and minimums happen where the derivative is zero.", "Stepping along the slope (gradient steps) is how computers optimize."],
-  c3: ["An integral adds up infinitely many thin slices: the area under a curve.", "The Fundamental Theorem: integrating undoes differentiating.", "Expected values of continuous quantities are integrals."],
+  c1: ["The derivative is the limit of the secant slope [f(x+h) − f(x)]/h as h → 0, made rigorous by the ε–δ definition.", "Differentiable implies continuous but not conversely; kinks like option payoffs and nowhere-differentiable Brownian motion need special tools.", "Near x a function is linear, f(x+h) ≈ f(x) + f′(x)h; every first-order sensitivity in finance is this, and central differences estimate it with error of order h²."],
+  c2: ["Linearity, power, product and chain rules turn differentiation into algebra; the chain rule multiplies rates through compositions.", "At an interior optimum f′ = 0; f″ tells maximum from minimum, and for concave functions any stationary point is the global maximum.", "Gradient ascent steps along the slope with a step-size limit; Newton's method uses curvature and doubles correct digits per step, as in implied-volatility solvers."],
+  c3: ["The integral is a limit of Riemann sums; the Fundamental Theorem says accumulated area grows at the curve's height, so ∫ₐᵇ f = F(b) − F(a).", "Present values, probabilities and expectations are integrals; a call price is a discounted expected payoff.", "Numerical rules differ in error rate (1/n, 1/n², 1/n⁴); Monte Carlo's 1/√N error is dimension-free, which is why it wins in many dimensions."],
   c4: ["Compounding n times a year converges to e^(rt) because n·ln(1 + r/n) → rt; the exponential is the function whose growth rate equals its size.", "Log returns add over time and simple returns add across assets, so time-series work uses logs and portfolio work uses simple returns.", "Long-run growth is governed by the expected log return, approximately μ − σ²/2, not by the average simple return."],
-  c5: ["A Taylor series approximates a curve with a polynomial near a point.", "The first-order term is the slope; the second-order term is the curvature.", "Duration plus convexity, and delta plus gamma, are Taylor expansions."],
-  c6: ["A differential equation says how something changes; solving it gives the path.", "dy/dt = ky gives exponential growth or decay.", "Mean reversion is a differential equation with random noise added."],
-  c7: ["A partial derivative changes one input while holding the rest fixed.", "The gradient points uphill, and it's zero at an optimum.", "Portfolio optimization and machine-learning training both follow gradients."],
-  p1: ["Position, velocity and acceleration are linked by derivatives.", "With constant acceleration, a few equations predict all the motion.", "Horizontal and vertical motion are independent."],
-  p2: ["F = ma: net force causes acceleration.", "Drag grows with speed, which creates a terminal velocity.", "List every force (a free-body diagram) before writing equations."],
-  p3: ["Momentum is conserved in every collision; kinetic energy only in elastic ones.", "Energy changes form, but the total stays the same.", "Conservation laws let you skip the messy details."],
-  p4: ["A spring gives simple harmonic motion with period 2π√(m/k).", "Damping makes oscillations shrink over time.", "A mean-reverting price behaves like a damped spring with random kicks."],
-  p5: ["Random steps spread out like √time, not like time.", "That's why volatility scales with √time.", "Bachelier modelled prices as random motion in 1900, before Einstein's work on it."],
+  c5: ["The Taylor coefficient of (x − a)ⁿ is f⁽ⁿ⁾(a)/n!, and the Lagrange remainder bounds the error by the next term.", "Series converge only within a radius set by the nearest trouble point; ln(1 + x) works for −1 < x ≤ 1 only.", "Delta-gamma, duration-convexity, volatility drag (growth ≈ μ − σ²/2) and Itô's lemma are all Taylor expansions."],
+  c6: ["Separation of variables solves growth y = y₀e^(rt) and mean reversion y = μ + (y₀ − μ)e^(−θt), whose half-life is ln 2/θ.", "Euler's method has global error of order Δt and is unstable for mean reversion when θΔt > 2.", "Adding noise gives the Ornstein-Uhlenbeck process behind Vasicek rates; Black-Scholes transforms into the heat equation."],
+  c7: ["Partial derivatives hold other inputs fixed; the Greeks are partials of one pricing function.", "The gradient points uphill and is perpendicular to level curves; the Hessian's eigenvalues classify maxima, minima and saddles.", "Lagrange's condition ∇f = λ∇g gives the minimum-variance portfolio Σ⁻¹1/(1′Σ⁻¹1); λ is the constraint's shadow price."],
+  p1: ["Velocity and acceleration are the first and second derivatives of position; displacement is the area under the velocity graph.", "With constant acceleration, v = v₀ + at, x = x₀ + v₀t + ½at² and v² = v₀² + 2aΔx; stopping distance grows with speed squared.", "Perpendicular components move independently, so projectiles follow parabolas with range v₀² sin 2θ / g."],
+  p2: ["Net force equals mass times acceleration, a differential equation that determines motion from initial conditions.", "Solve with free-body diagrams: one body, every force on it, axes, ∑F = ma per axis.", "Linear drag makes velocity mean-revert to terminal velocity mg/b; markets borrow the language of forces but lack inertia and react to themselves."],
+  p3: ["Net work equals the change in kinetic energy; for conservative forces K + U is constant.", "Internal forces cancel in pairs, so total momentum is conserved in every collision; kinetic energy only in elastic ones.", "Noether: each symmetry gives a conservation law; markets conserve only accounting quantities such as net positions and total gamma."],
+  p4: ["A linear restoring force gives simple harmonic motion with ω = √(k/m), independent of amplitude; small oscillations near any stable equilibrium are harmonic.", "Damping ratio ζ = c/(2√(mk)) separates underdamped, critically damped and overdamped motion; driving near ω causes resonance.", "Explicit Euler drifts in energy while symplectic Euler does not; noisy damped oscillators are the physics behind mean-reverting spreads."],
+  p5: ["A random walk's variance grows linearly in time, so its spread grows like √t, and its distribution tends to normal.", "The density obeys the diffusion (heat) equation ∂p/∂t = D ∂²p/∂x², the same equation Black-Scholes transforms into.", "Brownian motion is continuous, nowhere differentiable, with quadratic variation t; real returns add fat tails, volatility clustering and jumps."],
   s1: ["Probability is often counting: favourable outcomes ÷ all outcomes.", "Order matters → permutations; order doesn't → combinations.", "\"At least one\" is easiest as 1 − P(none)."],
   s2: ["Bayes' rule in odds form: posterior odds equal prior odds times the likelihood ratio.", "When the prior is low, even strong evidence leaves most positives false: with 1% real ideas, 90% power and 5% false positives, only about 15% of passing backtests are real.", "Information depends on the process that produced it, and independence assumptions are where models most often fail."],
   s3: ["Expected value is the probability-weighted average.", "E[X + Y] = E[X] + E[Y], always.", "Averaging n independent things shrinks the spread by √n."],
@@ -5284,6 +5528,17 @@ function renderHome(toCourses) {
 { const fc = document.getElementById("footCrest"), hc = document.querySelector(".brand .crest"); if (fc && hc) fc.src = hc.getAttribute("src"); }
 /* ---------- PRIMARY SOURCES: the original papers each lesson rests on ---------- */
 const SRC = {
+  p5: [["Bachelier, L. (1900). Théorie de la spéculation. <i>Annales scientifiques de l'École Normale Supérieure</i>, 17, 21–86.", "The first random-walk model of prices."], ["Einstein, A. (1905). Über die von der molekularkinetischen Theorie der Wärme geforderte Bewegung von in ruhenden Flüssigkeiten suspendierten Teilchen. <i>Annalen der Physik</i>, 17, 549–560.", "Brownian motion explained by molecular collisions."], ["Mandelbrot, B. (1963). The variation of certain speculative prices. <i>Journal of Business</i>, 36(4), 394–419.", "Fat tails in commodity prices."], ["Samuelson, P. A. (1965). Rational theory of warrant pricing. <i>Industrial Management Review</i>, 6(2), 13–39.", "Geometric Brownian motion for prices."]],
+  p4: [["French, A. P. (1971). <i>Vibrations and Waves</i>. Norton.", "Damped and driven oscillators."], ["Hairer, E., Lubich, C., &amp; Wanner, G. (2006). <i>Geometric Numerical Integration</i> (2nd ed.). Springer.", "Symplectic methods and energy conservation."], ["Dallard, P., et al. (2001). The London Millennium Footbridge. <i>The Structural Engineer</i>, 79(22), 17–33.", "Pedestrian-induced lateral resonance."]],
+  p3: [["Noether, E. (1918). Invariante Variationsprobleme. <i>Nachrichten von der Gesellschaft der Wissenschaften zu Göttingen</i>, 235–257.", "Symmetries and conservation laws."], ["Feynman, R. P., Leighton, R. B., &amp; Sands, M. (1963). <i>The Feynman Lectures on Physics</i>, Vol. I, ch. 4, 10. Addison-Wesley.", "Energy and momentum conservation."]],
+  p2: [["Newton, I. (1687). <i>Philosophiæ Naturalis Principia Mathematica</i>. London.", "The three laws."], ["Kleppner, D., &amp; Kolenkow, R. (2014). <i>An Introduction to Mechanics</i> (2nd ed.). Cambridge University Press.", "Forces and free-body methods."], ["Kyle, A. S. (1985). Continuous auctions and insider trading. <i>Econometrica</i>, 53(6), 1315–1335.", "Order flow moving prices in proportion to size."]],
+  p1: [["Kleppner, D., &amp; Kolenkow, R. (2014). <i>An Introduction to Mechanics</i> (2nd ed.). Cambridge University Press.", "Calculus-based mechanics."], ["Feynman, R. P., Leighton, R. B., &amp; Sands, M. (1963). <i>The Feynman Lectures on Physics</i>, Vol. I, ch. 8–9. Addison-Wesley.", "Motion and Newton's laws."]],
+  c7: [["Boyd, S., &amp; Vandenberghe, L. (2004). <i>Convex Optimization</i>. Cambridge University Press.", "Lagrange multipliers and KKT conditions."], ["Markowitz, H. (1952). Portfolio selection. <i>Journal of Finance</i>, 7(1), 77–91.", "Constrained portfolio optimisation."], ["Merton, R. C. (1972). An analytic derivation of the efficient portfolio frontier. <i>Journal of Financial and Quantitative Analysis</i>, 7(4), 1851–1872.", "The frontier in closed form via Lagrange multipliers."]],
+  c6: [["Vasicek, O. (1977). An equilibrium characterization of the term structure. <i>Journal of Financial Economics</i>, 5(2), 177–188.", "Mean-reverting short rates."], ["Cox, J. C., Ingersoll, J. E., &amp; Ross, S. A. (1985). A theory of the term structure of interest rates. <i>Econometrica</i>, 53(2), 385–407.", "Square-root diffusion."], ["Wilmott, P., Howison, S., &amp; Dewynne, J. (1995). <i>The Mathematics of Financial Derivatives</i>. Cambridge University Press.", "Black-Scholes as the heat equation; finite differences."]],
+  c5: [["Spivak, M. (2008). <i>Calculus</i> (4th ed.). Publish or Perish.", "Taylor's theorem and the remainder."], ["Hull, J. C. (2022). <i>Options, Futures, and Other Derivatives</i> (11th ed.). Pearson.", "Delta-gamma approximations and Itô's lemma."], ["Fabozzi, F. J. (2012). <i>Bond Markets, Analysis, and Strategies</i> (8th ed.). Pearson.", "Duration and convexity as a Taylor expansion."]],
+  c3: [["Stewart, J. (2015). <i>Calculus: Early Transcendentals</i> (8th ed.). Cengage.", "Integration and the Fundamental Theorem."], ["Glasserman, P. (2003). <i>Monte Carlo Methods in Financial Engineering</i>. Springer.", "Monte Carlo integration and its error rate."], ["Press, W. H., Teukolsky, S. A., Vetterling, W. T., &amp; Flannery, B. P. (2007). <i>Numerical Recipes</i> (3rd ed.). Cambridge University Press.", "Quadrature rules and their errors."]],
+  c2: [["Boyd, S., &amp; Vandenberghe, L. (2004). <i>Convex Optimization</i>. Cambridge University Press.", "Why concave and convex problems are tractable."], ["Nocedal, J., &amp; Wright, S. J. (2006). <i>Numerical Optimization</i> (2nd ed.). Springer.", "Gradient and Newton methods."], ["Kelly, J. L. (1956). A new interpretation of information rate. <i>Bell System Technical Journal</i>, 35(4), 917–926.", "The growth-optimal bet."]],
+  c1: [["Spivak, M. (2008). <i>Calculus</i> (4th ed.). Publish or Perish.", "Rigorous limits and derivatives."], ["Stewart, J. (2015). <i>Calculus: Early Transcendentals</i> (8th ed.). Cengage.", "Standard first-year treatment."], ["Glasserman, P. (2003). <i>Monte Carlo Methods in Financial Engineering</i>. Springer.", "Chapter 7: estimating sensitivities, including finite differences."]],
   g0: [["Meucci, A. (2011). 'P' versus 'Q': Differences and commonalities between the two areas of quantitative finance. <i>GARP Risk Professional</i>, February, 47–50.", "The two branches of the field."], ["Fama, E. F. (1970). Efficient capital markets: A review of theory and empirical work. <i>Journal of Finance</i>, 25(2), 383–417.", "The definition every later debate starts from: weak, semi-strong and strong efficiency."], ["Grossman, S. J., &amp; Stiglitz, J. E. (1980). On the impossibility of informationally efficient markets. <i>American Economic Review</i>, 70(3), 393–408.", "Why prices can never be perfectly efficient: someone must be paid to gather information."]],
   g1: [["Grinold, R. C., &amp; Kahn, R. N. (2000). <i>Active Portfolio Management</i> (2nd ed.). McGraw-Hill.", "Chapters 1–6 set the professional vocabulary: alpha, active risk, information ratio."]],
   mk1: [["Glosten, L. R., &amp; Milgrom, P. R. (1985). Bid, ask and transaction prices in a specialist market with heterogeneously informed traders. <i>Journal of Financial Economics</i>, 14(1), 71–100.", "Adverse selection as the origin of the bid-ask spread."], ["Kyle, A. S. (1985). Continuous auctions and insider trading. <i>Econometrica</i>, 53(6), 1315–1335.", "How informed trading moves prices, and the market-impact parameter lambda."], ["Harris, L. (2003). <i>Trading and Exchanges: Market Microstructure for Practitioners</i>. Oxford University Press.", "Part I: orders, traders and market structure, written for practitioners."]],
