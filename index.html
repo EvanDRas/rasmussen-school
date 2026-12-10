@@ -915,6 +915,11 @@ function plot(host, o) {
   if (!(x1 > x0)) x1 = x0 + 1;
   if (!(y1 > y0)) y1 = y0 + 1;
   if (!o.yr) { const p = (y1 - y0) * 0.06; y0 -= p; y1 += p; }
+  { /* widen the left margin to fit the longest y-axis label */
+    const ph0 = H - m.t - m.b, f = o.yf || ((v) => v), raw = (y1 - y0) / (ph0 < 180 ? 3 : 5), pp = 10 ** Math.floor(Math.log10(raw || 1)), st = [1, 2, 2.5, 5, 10].map((k) => k * pp).find((k) => k >= raw) || raw || 1;
+    let longest = 0; for (let v = Math.ceil(y0 / st) * st, n = 0; v <= y1 + st * 1e-6 && n < 12; v += st, n++) longest = Math.max(longest, String(f(Math.abs(v) < st * 1e-9 ? 0 : +v.toPrecision(12))).length);
+    m.l = Math.min(Math.max(m.l, longest * 6.9 + 12), W * 0.4);
+  }
   const pw = W - m.l - m.r, ph = H - m.t - m.b;
   if (o.equal) { const sc = Math.max((x1 - x0) / pw, (y1 - y0) / ph), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; x0 = cx - (sc * pw) / 2; x1 = cx + (sc * pw) / 2; y0 = cy - (sc * ph) / 2; y1 = cy + (sc * ph) / 2; }
   const X = (v) => m.l + ((clamp(v, x0, x1) - x0) / (x1 - x0)) * pw;
@@ -930,7 +935,21 @@ function plot(host, o) {
   (o.polys || []).forEach((p) => { s += `<polygon points="${p.xs.map((x, i) => X(x).toFixed(1) + "," + Y(p.ys[i]).toFixed(1)).join(" ")}" fill="${p.fill}" opacity="${p.o ?? 0.35}" stroke="${p.stroke || "none"}"/>`; });
   (o.series || []).forEach((se) => { let d = "", pen = false; se.xs.forEach((x, i) => { const y = se.ys[i]; if (!Number.isFinite(y)) { pen = false; return; } d += (pen ? "L" : "M") + X(x).toFixed(1) + " " + Y(y).toFixed(1); pen = true; }); s += `<path d="${d}" fill="none" stroke="${se.c}" stroke-width="${se.w || 2}"${se.dash ? ` stroke-dasharray="${se.dash}"` : ""} opacity="${se.o ?? 1}" stroke-linejoin="round"/>`; });
   (o.pts || []).forEach((p) => { s += p.ring ? `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${p.r || 7}" fill="none" stroke="${p.c}" stroke-width="2.5"/>` : `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${p.r || 3}" fill="${p.c || "var(--blue2)"}" opacity="${p.o ?? 0.5}"/>`; });
-  (o.labels || []).forEach((l) => { s += `<text x="${X(l.x) + (l.dx || 0)}" y="${Y(l.y) + (l.dy || 0)}" text-anchor="${l.a || "start"}" style="fill:${l.c || "var(--ink)"};font-weight:700">${esc(l.t)}</text>`; });
+  { /* label layout: keep every label inside the plot and clear of the others */
+    const placed = [], cw = 7.6, lh = 15;
+    (o.labels || []).forEach((l) => {
+      if (!Number.isFinite(X(l.x)) || !Number.isFinite(Y(l.y))) return;
+      const w = String(l.t).length * cw; let x = X(l.x) + (l.dx || 0), a = l.a || "start";
+      const box = (x, a, y) => { const x0 = a === "end" ? x - w : a === "middle" ? x - w / 2 : x; return { x0, x1: x0 + w, y0: y - lh + 3, y1: y + 3 }; };
+      let b0 = box(x, a, 0);
+      if (b0.x1 > W - m.r) { a = "end"; x = Math.min(x, W - m.r); if (box(x, a, 0).x0 < m.l) { x = W - m.r; } }
+      if (box(x, a, 0).x0 < m.l) { a = "start"; x = Math.max(x, m.l + 2); }
+      const y00 = Y(l.y) + (l.dy || 0); let y = y00;
+      for (const off of [0, -16, 16, -32, 32, -48, 48]) { const yy = Math.min(H - m.b - 2, Math.max(m.t + lh, y00 + off)), bb = box(x, a, yy); if (!placed.some((q) => bb.x0 < q.x1 && bb.x1 > q.x0 && bb.y0 < q.y1 && bb.y1 > q.y0)) { y = yy; break; } }
+      placed.push(box(x, a, y));
+      s += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a}" style="fill:${l.c || "var(--ink)"};font-weight:700">${esc(l.t)}</text>`;
+    });
+  }
   host.innerHTML = s + "</svg>";
 }
 function plotted(id, getOpts) { const host = $(id); const go = () => plot(host, getOpts()); watch(host, go); return go; }
@@ -1128,7 +1147,7 @@ LABS.m9 = (el) => {
     let mv = 0, mvs = 1e9; for (let i = 0; i <= 200; i++) { const p = P(i / 200, ma, mb, sa, sb, rho); if (p.s < mvs) { mvs = p.s; mv = i / 200; } }
     const t = tang(ma, mb, sa, sb, rho, rf), tp = P(t.w, ma, mb, sa, sb, rho), pm = P(mv, ma, mb, sa, sb, rho), xmax = Math.max(sa, sb) * 1.15;
     o = { series: [{ xs, ys, c: "var(--blue2)", w: 3 }, { xs: [0, xmax], ys: [rf, rf + t.sh * xmax], c: "var(--mag)", w: 1.6, dash: "6 4" }], pts: [{ x: sa, y: ma, c: "var(--ink)", r: 5, o: 1 }, { x: sb, y: mb, c: "var(--ink)", r: 5, o: 1 }, { x: pm.s, y: pm.m, c: "var(--ok)", r: 6, o: 1 }, { x: tp.s, y: tp.m, c: "var(--mag)", r: 8, ring: true }],
-      labels: [{ x: sa, y: ma, t: "A", dx: 8, dy: 4 }, { x: sb, y: mb, t: "B", dx: 8, dy: 4 }, { x: tp.s, y: tp.m, t: "tangency", dx: -10, dy: -10, a: "end", c: "var(--mag)" }, { x: pm.s, y: pm.m, t: "min variance", dx: 8, dy: 16, c: "var(--ok)" }],
+      labels: (() => { const yt = Math.max(ma, mb, rf + t.sh * xmax * 0.6) * 1.15, near = (x1, y1, x2, y2) => Math.abs(x1 - x2) < xmax * 0.07 && Math.abs(y1 - y2) < yt * 0.07, left = tp.s < xmax * 0.35; return [near(sa, ma, tp.s, tp.m) ? null : { x: sa, y: ma, t: "A", dx: -9, dy: -7, a: "end" }, near(sb, mb, tp.s, tp.m) ? null : { x: sb, y: mb, t: "B", dx: 8, dy: 4 }, { x: tp.s, y: tp.m, t: near(sa, ma, tp.s, tp.m) ? "A = tangency" : near(sb, mb, tp.s, tp.m) ? "B = tangency" : "tangency", dx: left ? 12 : -10, dy: -10, a: left ? "start" : "end", c: "var(--mag)" }, near(pm.s, pm.m, tp.s, tp.m) ? null : { x: pm.s, y: pm.m, t: "min variance", dx: 10, dy: 18, c: "var(--ok)" }].filter(Boolean); })(),
       xr: [0, xmax], yr: [0, Math.max(ma, mb, rf + t.sh * xmax * 0.6) * 1.15], xf: (v) => v + "%", yf: (v) => v + "%", aria: "efficient frontier" };
     go();
     $("m9t").innerHTML = stats([[Math.round(t.w * 100) + "% A", "tangency mix", "var(--mag)"], [t.sh.toFixed(2), "best Sharpe"], [Math.round(mv * 100) + "% A", "min-variance mix"]]);
@@ -1170,7 +1189,7 @@ LABS.m11 = (el) => {
     const r = rng(11), paths = [], fins = []; let busted = 0;
     for (let k = 0; k < 200; k++) { let w = 0, low = 0; const path = [0]; for (let t = 1; t <= 500; t++) { w += Math.log(r() < p ? 1 + b * f : 1 - f); low = Math.min(low, w); if (k < 20 && t % 5 === 0) path.push(w / Math.LN10); } fins.push(w); if (low < Math.log(0.1)) busted++; if (k < 20) paths.push(path); }
     const xs2 = paths[0].map((_, i) => i * 5);
-    o2 = { series: paths.map((pp, i) => ({ xs: xs2, ys: pp, c: i === 0 ? "var(--mag)" : "var(--h)", w: i === 0 ? 2 : 1 })), yf: (v) => { const x = 10 ** v; return (x >= 10 ? Math.round(x).toLocaleString() : x >= 1 ? x.toFixed(1) : x.toPrecision(1)) + "×"; }, xf: (v) => v + " bets", aria: "wealth paths, log scale" };
+    o2 = { series: paths.map((pp, i) => ({ xs: xs2, ys: pp, c: i === 0 ? "var(--mag)" : "var(--h)", w: i === 0 ? 2 : 1 })), yf: (v) => { const x = 10 ** v; return (x >= 1e12 ? "10^" + Math.round(v) : x >= 1e6 ? new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 0 }).format(x) : x >= 10 ? Math.round(x).toLocaleString() : x >= 1 ? x.toFixed(1) : x >= 0.001 ? x.toPrecision(1) : "10^" + Math.round(v)) + "×"; }, xf: (v) => v + " bets", aria: "wealth paths, log scale" };
     g1(); g2();
     $("m11t").innerHTML = ks <= 0 ? `<p class="badc">No edge: Kelly says bet nothing (f* = ${ks.toFixed(3)}).</p>` : stats([[(ks * 100).toFixed(1) + "%", "Kelly fraction of bankroll", "var(--ok)"], [(f * 100).toFixed(1) + "%", "your bet size", "var(--mag)"], [Math.exp(quant(fins, 0.5)).toPrecision(3) + "×", "median wealth after 500 bets"], [Math.round((busted / 200) * 100) + "%", "of paths fell 90% at some point"]]) + `<p class="math">f* = p − (1 − p)/b = ${p.toFixed(2)} − ${(1 - p).toFixed(2)}/${b}</p>`;
   };
@@ -1498,7 +1517,7 @@ LABS.c4 = (el) => {
     const r = +$("c4r").value / 100, Y = +$("c4y").value, xs = [], ys = [];
     for (let k = 0; k <= 40; k++) { const n = 10 ** (k / 10); xs.push(k / 10); ys.push((1 + r / n) ** (n * Y)); }
     const ex = Math.exp(r * Y);
-    o = { series: [{ xs, ys, c: "var(--mag)", w: 2.6 }], hl: [{ y: ex, c: "var(--ink)", t: "e^(rt) = " + ex.toFixed(4) }], xf: (v) => "n=" + Math.round(10 ** v).toLocaleString(), yf: (v) => v.toFixed(2) + "×", aria: "compounding converging to e" };
+    o = { series: [{ xs, ys, c: "var(--mag)", w: 2.6 }], hl: [{ y: ex, c: "var(--ink)", t: "e^(rt) = " + ex.toFixed(4) }], xf: (v) => "n=" + Math.round(10 ** v).toLocaleString(), yf: (v) => (Math.abs(v) >= 1000 ? new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(v) : v.toFixed(2)) + "×", aria: "compounding converging to e" };
     go();
     const rows = [["yearly", 1], ["monthly", 12], ["daily", 365], ["continuous", Infinity]].map(([l, n]) => `<tr><td>${l}</td><td class="num">${(n === Infinity ? ex : (1 + r / n) ** (n * Y)).toFixed(5)}×</td></tr>`).join("");
     $("c4t").innerHTML = `<div class="scroll"><table class="tbl"><tr><th>Compounding</th><th class="num">Growth</th></tr>${rows}</table></div>` + stats([[f1(72 / (r * 100)) + " y", "rule of 72 doubling time"], [f1(Math.log(2) / Math.log(1 + r)) + " y", "exact doubling time", "var(--mag)"]]) + `<p class="math">ln(e^x) = x, so log returns add: ln(1.10) + ln(0.90) = ${(Math.log(1.1) + Math.log(0.9)).toFixed(4)} → +10% then −10% = ${((1.1 * 0.9 - 1) * 100).toFixed(1)}%</p>`;
@@ -2091,7 +2110,7 @@ LABS.pb1 = (el) => {
   const head = () => { $("pbs").innerHTML = stats([[Object.keys(solved).length + " / " + PB.length, "solved", "var(--mag)"]]); };
   const draw = () => {
     $("pbl").innerHTML = PB.map((p, i) => (cur === "All" || p[0] === cur ? `<div style="border-bottom:1px solid var(--line);padding:12px 0"><p style="margin:0 0 8px"><span style="font-size:12px;font-weight:700;color:var(--muted)">${esc(p[0])}</span><br>${esc(p[1])}</p><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input data-i="${i}" aria-label="Answer to problem ${i + 1}" style="width:8em"><button class="btn" data-c="${i}">Check</button><span id="pbr${i}" style="font-weight:700">${solved[i] ? '<span style="color:var(--ok)">✓ solved</span>' : ""}</span></div><details><summary>Hint</summary><p>${esc(p[3])}</p></details></div>` : "")).join("");
-    $("pbl").querySelectorAll("[data-c]").forEach((bt) => bt.addEventListener("click", () => { const i = +bt.dataset.c, v = parse($("pbl").querySelector(`[data-i="${i}"]`).value), a = PB[i][2], ok = Math.abs(v - a) <= Math.max(0.002, 0.005 * Math.abs(a)); if (ok) { solved[i] = 1; store.set("ccq-pb", solved); head(); } $("pbr" + i).innerHTML = ok ? '<span style="color:var(--ok)">✓ right</span>' : isNaN(v) ? "Type a number." : '<span style="color:var(--bad)">Not yet</span>'; }));
+    $("pbl").querySelectorAll("[data-c]").forEach((bt) => bt.addEventListener("click", () => { const i = +bt.dataset.c, inp = $("pbl").querySelector(`[data-i="${i}"]`); if (!inp) return; const v = parse(inp.value), a = PB[i][2], ok = Math.abs(v - a) <= Math.max(0.002, 0.005 * Math.abs(a)); if (ok) { solved[i] = 1; store.set("ccq-pb", solved); head(); } $("pbr" + i).innerHTML = ok ? '<span style="color:var(--ok)">✓ right</span>' : isNaN(v) ? "Type a number." : '<span style="color:var(--bad)">Not yet</span>'; }));
   };
   el.querySelectorAll("[data-t]").forEach((bt) => bt.addEventListener("click", () => { cur = bt.dataset.t; el.querySelectorAll("[data-t]").forEach((q) => q.classList.toggle("on", q === bt)); draw(); }));
   head(); draw();
@@ -2248,7 +2267,7 @@ LABS.g2 = (el) => {
   let i = 0;
   el.innerHTML = `<h3>A century of quant in 16 stories</h3><p class="hint">Click a year. Each story is a lesson people in the business still cite.</p><div class="chips">${H.map((h, k) => `<button class="chip${k ? "" : " on"}" data-i="${k}">${h[0]}</button>`).join("")}</div><div id="g2o"></div>`;
   const draw = () => { const [y, t, d, l] = H[i], L = LESSONS.find((q) => q.id === l); $("g2o").innerHTML = `<div style="border-left:3px solid var(--mag);padding:6px 0 6px 16px;margin-top:8px"><p style="margin:0;color:var(--muted);font-weight:700">${y}</p><p style="font-family:var(--serif);font-weight:800;font-size:24px;margin:4px 0 8px">${esc(t)}</p><p>${esc(d)}</p><p>Related lesson: <a href="#${l}">${esc(L.title)}</a></p></div><div style="display:flex;gap:8px"><button class="btn" id="g2p"${i ? "" : " disabled"}>← Earlier</button><button class="btn fill" id="g2n"${i < H.length - 1 ? "" : " disabled"}>Later →</button></div>`; $("g2p").addEventListener("click", () => go(i - 1)); $("g2n").addEventListener("click", () => go(i + 1)); };
-  const go = (k) => { i = k; el.querySelectorAll("[data-i]").forEach((b) => b.classList.toggle("on", +b.dataset.i === i)); draw(); };
+  const go = (k) => { i = Math.max(0, Math.min(H.length - 1, k)); el.querySelectorAll("[data-i]").forEach((b) => b.classList.toggle("on", +b.dataset.i === i)); draw(); };
   el.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => go(+b.dataset.i)));
   draw();
 };
@@ -4240,7 +4259,7 @@ FIGS.g3 = { cap: "Almost every debate comes back to one tension and the same res
 /* Money basics */
 FIGS.mk1 = { cap: "Every trade follows the same path. US stocks settle one business day after the trade (T+1) since May 2024.", html: fFlow([["You place an order", "market or limit"], ["Broker routes it", "to an exchange or market maker"], ["Orders are matched", "your buy meets a sell"], ["Trade executes", "price and size are fixed"], ["Settlement", "cash and shares swap, T+1"]]) };
 FIGS.c4 = { cap: "Compound more and more often and the result approaches a limit, e ≈ 2.718, instead of growing without bound.", h: 240, plot: () => { const xs = seq(1, 40, 39); return { series: [{ xs, ys: xs.map((n) => (1 + 1 / n) ** n), c: FN, w: 2.5 }], pts: [1, 2, 4, 12].map((n) => ({ x: n, y: (1 + 1 / n) ** n, c: FN, r: 4, o: 1 })), hl: [{ y: Math.E, t: "e ≈ 2.718", c: FA }], yr: [1.9, 2.85], xf: (v) => v + "×/yr", yf: (v) => v.toFixed(1), aria: "compounding approaches e" }; } };
-FIGS.m7 = { cap: "The average return here is 0%, yet wealth falls: +50% then −50% loses a quarter of the money every two periods.", h: 250, plot: () => { const xs = seq(0, 10, 10), ys = xs.map((i) => 1.5 ** Math.ceil(i / 2) * 0.5 ** Math.floor(i / 2)); return { series: [{ xs, ys, c: FA, w: 2.5 }], pts: xs.map((x, i) => ({ x, y: ys[i], c: FA, r: 4, o: 1 })), hl: [{ y: 1, t: "starting wealth, and what the average return suggests", c: FM }], labels: [{ x: 10, y: ys[10], t: `${Math.round((ys[10] - 1) * 100)}%`, a: "end", dy: -10, c: FA }], yr: [0, 1.6], xf: (v) => "period " + v, yf: (v) => "$" + v.toFixed(1), aria: "volatility drag" }; } };
+FIGS.m7 = { cap: "The average return here is 0%, yet wealth falls: +50% then −50% loses a quarter of the money every two periods.", h: 250, plot: () => { const xs = seq(0, 10, 10), ys = xs.map((i) => 1.5 ** Math.ceil(i / 2) * 0.5 ** Math.floor(i / 2)); return { series: [{ xs, ys, c: FA, w: 2.5 }], pts: xs.map((x, i) => ({ x, y: ys[i], c: FA, r: 4, o: 1 })), hl: [{ y: 1, t: "what the 0% average implies", c: FM }], labels: [{ x: 10, y: ys[10], t: `${Math.round((ys[10] - 1) * 100)}%`, a: "end", dy: -10, c: FA }], yr: [0, 1.6], xf: (v) => "period " + v, yf: (v) => "$" + v.toFixed(1), aria: "volatility drag" }; } };
 FIGS.m8 = { cap: "Drawdown is the fall from the last peak. The worst one is what investors remember and what ends careers.", h: 260, plot: () => { const r = rng(21); let e = 100, pk = 100, mdd = 0, at = 0, pat = 0, p0 = 0; const xs = [], ys = [], ms = []; for (let i = 0; i <= 250; i++) { if (i) e *= 1 + 0.0005 + 0.013 * normal(r); if (e > pk) { pk = e; p0 = i; } const dd = e / pk - 1; if (dd < mdd) { mdd = dd; at = i; pat = p0; } xs.push(i); ys.push(e); ms.push(pk); } return { series: [{ xs, ys: ms, c: FM, dash: "4 4", w: 1.5 }, { xs, ys, c: FN, w: 2 }], vl: [{ x: at, c: FA }], pts: [{ x: at, y: ys[at], c: FA, ring: true }, { x: pat, y: ys[pat], c: FA, r: 4, o: 1 }], labels: [{ x: at, y: ys[at], t: `max drawdown ${Math.round(mdd * 100)}%`, dx: at > 150 ? -12 : 12, dy: 20, a: at > 150 ? "end" : "start", c: FA }], xf: (v) => "day " + v, yf: (v) => v.toFixed(0), aria: "drawdown" }; } };
 
 /* Probability */
