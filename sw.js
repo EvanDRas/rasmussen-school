@@ -1,6 +1,6 @@
 /* Offline support: the app shell is cached on install; fonts are cached the first time they load.
    Bump VERSION whenever index.html changes so phones pick up the new version. */
-const VERSION = "rs-80dc7f1921";
+const VERSION = "rs-c8ac63c2ea";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./app/icon-192.png", "./app/icon-512.png", "./app/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {

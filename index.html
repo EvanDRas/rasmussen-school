@@ -3401,27 +3401,49 @@ ex: `<p>1. In the lab, compare the spread at 25, 100 and 400 steps. Do they foll
 <p>3. Derive (2): write p(x, t + τ) = ½p(x − a, t) + ½p(x + a, t), expand both sides with Taylor's theorem, and take the limit with a²/τ fixed.</p>
 <p>4. Verify by differentiation that p(x, t) = (4πDt)<sup>−1/2</sup> e<sup>−x²/(4Dt)</sup> satisfies (2).</p>`},
 
-{ id: "s1", track: "Prob", title: "Counting and combinatorics", lead: "Most probability questions are counting questions in disguise: count the outcomes you want, divide by all the outcomes.",
+{ id: "s1", track: "Prob", title: "Counting and combinatorics", lead: "When outcomes are equally likely, probability is counting: favourable cases over total cases. This lesson develops the multiplication principle, permutations and combinations, the rules for combining counts, and inclusion-exclusion, and then uses them to explain two results that defeat intuition and matter in research: the birthday problem and the near-certainty of false discoveries when many ideas are tested.",
 body: `<h3>The two counting tools</h3>
-<p><b>Permutations:</b> arrangements where order matters. P(n, k) = n! / (n − k)!. Ten runners, three medals: 10 × 9 × 8 = 720.</p>
-<p><b>Combinations:</b> selections where order doesn't. C(n, k) = n! / (k!(n − k)!), read "n choose k." Five-card poker hands: C(52, 5) = 2,598,960.</p>
+<p>Everything rests on the <b>multiplication principle</b>: if a task has k stages and stage i can be done in nᵢ ways regardless of earlier choices, the whole task can be done in n₁ × n₂ × … × n<sub>k</sub> ways. A four-digit PIN has 10⁴ = 10,000 possibilities.</p>
+<p>Applying it to arrangements gives two formulas. The number of ordered selections, or <b>permutations</b>, of k items from n distinct items is n(n − 1)…(n − k + 1) = n!/(n − k)!, since each choice removes one option. If order does not matter, each unordered selection has been counted k! times, once for each of its orderings, so the number of <b>combinations</b> is</p>
+<p class="eq">C(n, k) = n! / (k! (n − k)!)<span>(1)</span></p>
+<p>read "n choose k". There are C(52, 5) = 2,598,960 five-card poker hands. The symmetry C(n, k) = C(n, n − k) says that choosing which k to take is the same as choosing which n − k to leave, and <b>Pascal's rule</b> C(n, k) = C(n − 1, k − 1) + C(n − 1, k), obtained by asking whether a particular item is chosen, generates Pascal's triangle and, through the binomial theorem, the binomial distribution.</p>
 <h3>Rules for combining</h3>
-<ul><li><b>Multiplication rule:</b> independent choices multiply (3 shirts × 4 pants = 12 outfits).</li>
-<li><b>Complement:</b> P(at least one) = 1 − P(none). The birthday problem is solved this way.</li>
-<li><b>Inclusion-exclusion:</b> P(A or B) = P(A) + P(B) − P(A and B).</li></ul>
-<h3>Why intuition fails</h3>
-<p>The birthday problem catches people because they think about <i>their own</i> birthday matching someone's. The right count is <b>pairs</b>: 23 people form 253 pairs. The same mistake shows up in finance: test 253 strategy variants and some will look amazing by chance (the luck test lesson).</p>`,
-code: [["counting in Python", `from math import comb, perm, prod
-comb(52, 5)                                           # 2,598,960 poker hands
-1 - prod((365 - k) / 365 for k in range(23))          # 0.507`]],
+<p>Counts combine by two rules. If cases are mutually exclusive, their counts <b>add</b>; if choices are made in sequence, their counts <b>multiply</b>. When cases overlap, adding double-counts the overlap, which <b>inclusion-exclusion</b> corrects:</p>
+<p class="eq">|A ∪ B| = |A| + |B| − |A ∩ B|<span>(2)</span></p>
+<p>with alternating sums of triple, quadruple and higher intersections for more sets. Many problems are easiest through the <b>complement</b>: count the outcomes where the event does not happen and subtract from the total. "At least one" questions are almost always solved this way.</p>
+<p>Two further tools recur. <b>Stars and bars</b> counts the ways to split n identical items among k groups as C(n + k − 1, k − 1): arrange n stars and k − 1 dividing bars in a row. The <b>pigeonhole principle</b> says that if more than k items go into k boxes, some box holds at least two, an argument that proves existence without construction.</p>
+<div class="wk"><p class="wkh">Worked example: the probability of a flush</p><p>A flush is five cards of one suit. Choose the suit, 4 ways, then five of its thirteen cards, C(13, 5) = 1,287 ways: 5,148 hands. These include the 40 straight flushes (10 per suit), which poker ranks separately, leaving 5,108. Dividing by 2,598,960 gives a probability of about 0.197%, or roughly 1 hand in 509. Every step is either a multiplication of sequential choices or a subtraction of an overlap.</p></div>
+<h3>Why intuition fails: the birthday problem</h3>
+<p>How many people are needed for an even chance that two share a birthday? Counting the complement, the probability that n people all have different birthdays, ignoring leap years, is</p>
+<p class="eq">P(no match) = (365/365)(364/365)…((365 − n + 1)/365)<span>(3)</span></p>
+<p>which falls below one half at n = 23. Intuition, which compares each person with oneself, expects something near 183. The error is that the relevant count is the number of <b>pairs</b>, C(23, 2) = 253, each a separate chance of a match. Using 1 − x ≈ e<sup>−x</sup>, the probability of no match is approximately e<sup>−n²/(2 × 365)</sup>, so matches become likely once n is around √365. With 57 people the chance of a shared birthday exceeds 99%.</p>
+<h3>The same arithmetic in research</h3>
+<p>Testing many ideas is the birthday problem in another form. If each of m independent worthless strategies has a 5% chance of passing a significance test by luck, the chance that at least one passes is</p>
+<p class="eq">P(at least one false positive) = 1 − 0.95<sup>m</sup><span>(4)</span></p>
+<p>For m = 14 this already exceeds one half, and for m = 40 it is about 87%. A researcher who tries forty variations of a strategy and reports the best has almost certainly found noise. The <b>Bonferroni correction</b>, which requires each test to pass at 0.05/m, restores the overall error rate at the cost of power, and the lessons on multiple testing develop sharper tools. Harvey, Liu and Zhu (2016) applied this reasoning to the hundreds of published return factors and concluded that a new factor should clear a t-statistic of about 3 rather than 2.</p>
+<h3>When equally likely is wrong</h3>
+<p>Counting gives probabilities only when the outcomes counted are equally likely, and choosing the right sample space is the hard part. In the Monty Hall problem, a host who knows where the prize is opens a losing door: the remaining two doors are not equally likely, because the host's choice carries information, and switching wins two times in three. Real birthdays are not uniform across the year, which slightly raises the chance of a match. Before counting, check what makes each outcome equally probable; if nothing does, the counts must be weighted.</p>`,
+code: [["Counting with Python", `from math import comb, perm, prod
+
+comb(52, 5)                                  # 2,598,960 poker hands
+4 * comb(13, 5) - 40                         # 5,108 flushes excluding straight flushes
+
+def p_shared(n):
+    return 1 - prod((365 - i) / 365 for i in range(n))
+next(n for n in range(1, 366) if p_shared(n) > 0.5)   # 23
+next(n for n in range(1, 366) if p_shared(n) > 0.99)  # 57
+
+1 - 0.95**40                                 # ≈ 0.87: chance of a false discovery`]],
 quiz: [
- ["Ways to choose 3 people from 10 for a committee?", ["120", "720", "30"], 0, "C(10,3) = 720/6."],
- ["Probability of at least one head in 4 flips?", ["15/16", "1/2", "4/16"], 0, "1 − (1/2)⁴."],
- ["The birthday problem works because the number of pairs grows like…", ["n², roughly", "n", "√n"], 0, "n(n − 1)/2 pairs."]],
-ex: `<p>1. How many 5-card hands are a flush (all one suit, ignoring straight flushes)? Use 4 × C(13, 5).</p>
-<p>2. In the lab, how many people give a 99% chance of a shared birthday?</p>
-<p>3. You test 40 independent trading ideas that are all worthless. What's the chance at least one shows p &lt; 0.05?</p>
-<details><summary>Hint for 3</summary><p>1 − 0.95⁴⁰.</p></details>`},
+ ["How many ways can a committee of 3 be chosen from 10 people?", ["120", "720", "30"], 0, "C(10, 3) = 10·9·8/3! = 120; 720 counts ordered selections."],
+ ["Why does the birthday problem need only 23 people for an even chance?", ["There are 253 pairs, each a chance of a match", "Birthdays cluster in summer", "Because 23 is about 365/16"], 0, "The relevant count is pairs, which grows like n²/2."],
+ ["Twenty independent worthless strategies are each tested at the 5% level. The chance that at least one looks significant is about…", ["64%", "5%", "100%"], 0, "1 − 0.95²⁰ ≈ 0.64."],
+ ["How many ways can 10 identical bonuses be split among 3 traders?", ["66", "30", "1,000"], 0, "Stars and bars: C(12, 2) = 66."]],
+ex: `<p>1. How many five-card hands are a flush (all one suit, ignoring straight flushes)? Use 4 × C(13, 5), then subtract the straight flushes.</p>
+<p>2. In the lab, how many people give a 99% chance of a shared birthday? Check against the approximation e<sup>−n²/730</sup>.</p>
+<p>3. You test 40 independent trading ideas that are all worthless. What's the chance at least one shows p &lt; 0.05? What per-test threshold would keep that chance at 5%?</p>
+<details><summary>Hint for 3</summary><p>1 − 0.95⁴⁰. For the threshold, solve 1 − (1 − α)⁴⁰ = 0.05.</p></details>
+<p>4. Prove Pascal's rule C(n, k) = C(n − 1, k − 1) + C(n − 1, k) by a counting argument, without algebra.</p>`},
 
 { id: "s2", track: "Prob", title: "Conditional probability and Bayes", lead: "Evidence should move a belief by a definite amount, no more and no less. This lesson defines conditional probability, derives Bayes' rule in its probability and odds forms, and applies it to the central inferential problem in quantitative research: what a passing backtest is actually worth.",
 body: `<h3>Conditional probability</h3>
@@ -3475,29 +3497,53 @@ ex: `<p>1. A family has two children, and at least one is a boy. What is the pro
 <p>3. Give an example of three events that are pairwise independent but not mutually independent. (Hint: two fair coins, and the event that they match.)</p>
 <p>4. In the lab, with sensitivity 90% and a false-positive rate of 5%, find the prevalence at which a positive result becomes a 50/50 proposition. Verify it with equation (4).</p>`},
 
-{ id: "s3", track: "Prob", title: "Random variables, expectation and variance", lead: "Expected value tells you where outcomes centre; variance tells you how far they wander. Almost every quant formula is built from these two.",
+{ id: "s3", track: "Prob", title: "Random variables, expectation and variance", lead: "A random variable attaches numbers to uncertain outcomes, and two numbers summarise it: where it is centred and how widely it spreads. This lesson defines expectation and variance, proves linearity of expectation and the rules for variance of sums, derives Chebyshev's bound, and shows through the St Petersburg paradox and Jensen's inequality why expected value alone is not a theory of decisions.",
 body: `<h3>Random variables</h3>
-<p>A random variable assigns a number to each outcome: the sum of two dice, tomorrow's return, the number of trades in a minute.</p>
+<p>A <b>random variable</b> X is a function that assigns a number to each outcome of a random experiment: the face of a die, the profit of a trade, tomorrow's return. A <b>discrete</b> random variable takes countably many values with probabilities p(x) that sum to one; a <b>continuous</b> one has a density f(x) whose integral over a range gives the probability of landing there. Its <b>distribution</b> is the complete description of which values occur with which probabilities; expectation and variance are summaries of it.</p>
 <h3>Expectation</h3>
-<p>E[X] = Σ x · P(x), the probability-weighted average. Its superpower is <b>linearity</b>: E[X + Y] = E[X] + E[Y] <i>always</i>, even when X and Y are dependent. That one fact resolves a large share of standard probability problems.</p>
+<div class="def"><b>Definition.</b> The expectation, or mean, of X is the probability-weighted average of its values,
+<p class="eq">E[X] = ∑ x p(x)   or   ∫ x f(x) dx<span>(1)</span></p>
+More generally, E[g(X)] = ∑ g(x) p(x), with no need to find the distribution of g(X) first.</div>
+<p>The most useful property is <b>linearity</b>: E[aX + bY] = aE[X] + bE[Y] for any random variables, <i>whether or not they are independent</i>. The proof is one line, distributing the sum in (1). Linearity solves problems that look hard. The expected number of people who receive their own hat when n hats are returned at random is exactly 1, for every n: each person has a 1/n chance, and the n chances add, although the events are dependent.</p>
+<div class="wk"><p class="wkh">Worked example: an optimal reroll</p><p>A player rolls a die and wins its face value in dollars, but may pay $1 to reroll once and must keep the second roll. A reroll is worth 3.5 − 1 = 2.5, so the player should reroll faces 1, 2 and 3 and keep 4, 5 and 6. The expected value is (4 + 5 + 6)/6 + (3/6)(2.5) = 2.5 + 1.25 = $3.75, compared with $3.50 without the option. Expectation decides the rule, and the rule raises the expectation: the logic of every optimal-stopping and option-exercise problem.</p></div>
 <h3>Variance and standard deviation</h3>
-<p>Var(X) = E[(X − E[X])²] = E[X²] − E[X]². The standard deviation is its square root, in the same units as X. For <i>independent</i> variables, Var(X + Y) = Var(X) + Var(Y). With correlation there's an extra 2·Cov(X, Y) term, and that's the whole of diversification math.</p>
+<p>The <b>variance</b> measures spread as the expected squared distance from the mean, and the <b>standard deviation</b> is its square root, in the original units:</p>
+<p class="eq">Var(X) = E[(X − μ)²] = E[X²] − (E[X])²<span>(2)</span></p>
+<p>The second form, proved by expanding the square and using linearity, is the one usually computed. Since variance is non-negative, it also proves E[X²] ≥ (E[X])². A fair die has mean 3.5 and E[X²] = 91/6, so its variance is 91/6 − 12.25 = 35/12 ≈ 2.92.</p>
 <h3>Scaling rules</h3>
-<ul><li>E[aX + b] = a·E[X] + b</li><li>Var(aX + b) = a²·Var(X)</li><li>Average of n independent copies: variance shrinks to Var(X)/n, so the spread shrinks like 1/√n.</li></ul>
+<p>Shifting a variable does not change its spread, and scaling multiplies the variance by the square of the scale: Var(aX + b) = a²Var(X). For sums, the variance picks up a cross term,</p>
+<p class="eq">Var(X + Y) = Var(X) + Var(Y) + 2 Cov(X, Y)<span>(3)</span></p>
+<p>where the <b>covariance</b> Cov(X, Y) = E[(X − μ<sub>X</sub>)(Y − μ<sub>Y</sub>)] measures whether the two move together. For independent variables the covariance is zero and variances add. Two consequences run through finance. The variance of a sum of n independent, identically distributed variables is nσ², so its standard deviation grows like √n, the square-root-of-time rule. And the average of n such variables has variance σ²/n, so averaging shrinks noise, the basis of diversification and of every statistical estimate.</p>
+<h3>Chebyshev's inequality</h3>
+<p>Variance bounds how often a variable can stray far from its mean, whatever its distribution:</p>
+<p class="eq">P(|X − μ| ≥ kσ) ≤ 1/k²<span>(4)</span></p>
+<p>At most a quarter of the probability lies beyond two standard deviations and at most a ninth beyond three. For a normal distribution the true figures are 4.6% and 0.27%, far smaller. The gap is the point: Chebyshev's bound holds for every distribution with finite variance, including fat-tailed ones, so it is the honest worst case when the shape is unknown.</p>
 <h3>Expected value is not the whole story</h3>
-<p>A bet with positive expected value can still ruin you if it's too large (Kelly lesson). Quants care about expectation <i>and</i> variance <i>and</i> tails.</p>`,
-code: [["expectation and variance by simulation", `import numpy as np
-x = np.random.randint(1, 7, size=(1_000_000, 3)).sum(axis=1)   # three dice
-x.mean(), x.var()        # ≈ 10.5 and ≈ 8.75 (= 3 × 35/12)`]],
+<p>Daniel Bernoulli posed the <b>St Petersburg paradox</b> in 1738. A fair coin is tossed until it lands heads; if that takes n tosses, the payout is 2ⁿ dollars. The expected payout is ∑(1/2ⁿ)2ⁿ = 1 + 1 + 1 + …, which is infinite, yet few people would pay even $20 to play. Bernoulli's resolution was that people value wealth by a concave <b>utility</b> function, such as the logarithm, under which the game's expected utility is finite and modest. This was the birth of expected utility theory and, two centuries later, of the Kelly criterion, which maximises the expected logarithm of wealth.</p>
+<p>Concavity matters by <b>Jensen's inequality</b>: for a concave function u, E[u(X)] ≤ u(E[X]), with equality only when X is certain. A risk-averse investor therefore prefers a certain amount to a gamble with the same mean, and the difference is the risk premium they require. The same inequality explains volatility drag: since the logarithm is concave, the expected log return lies below the log of the expected return, so volatility lowers long-run growth even when the average return is unchanged.</p>`,
+code: [["Expectation, variance and the optimal reroll", `import numpy as np
+faces = np.arange(1, 7)
+mean = faces.mean()                               # 3.5
+var = (faces**2).mean() - mean**2                 # (2): 35/12 ≈ 2.917
+
+keep = np.where(faces >= 4, faces, mean - 1)      # reroll 1-3, paying $1
+keep.mean()                                       # 3.75
+
+rng = np.random.default_rng(0)
+sums = rng.integers(1, 7, size=(200_000, 4)).sum(axis=1)
+sums.var(), 4 * 35 / 12                           # variances of independent dice add`]],
 quiz: [
- ["E[3X + 2] when E[X] = 5?", ["17", "15", "5"], 0, "Linearity."],
- ["Var(2X) when Var(X) = 4?", ["16", "8", "4"], 0, "The scale factor gets squared."],
- ["Average of 100 independent returns, each with sd 10%. Sd of the average?", ["1%", "10%", "0.1%"], 0, "10% / √100."]],
+ ["n hats are returned at random to their owners. What is the expected number of people who get their own hat?", ["1, for every n", "n/2", "It depends on whether the events are independent"], 0, "Linearity: n chances of 1/n each, dependence notwithstanding."],
+ ["X has variance 4. What is the variance of 3X + 7?", ["36", "12", "19"], 0, "Var(aX + b) = a²Var(X)."],
+ ["Two stocks have return variances 0.04 and 0.09 and covariance −0.03. The variance of their sum is…", ["0.07", "0.13", "0.19"], 0, "0.04 + 0.09 + 2(−0.03)."],
+ ["Why would few people pay much to play the St Petersburg game despite its infinite expected value?", ["People value wealth with a concave utility, so expected utility is modest", "The game is unfair", "Expected values cannot be infinite"], 0, "Bernoulli's resolution, and the origin of expected utility."]],
 ex: `<p>1. You roll one die and win the face value in dollars, but may pay $1 to reroll once. What's the expected value with the best strategy? (Matches the Probability drills.)</p>
 <p>2. In the lab, verify that the variance for 4 dice equals 4 × 35/12.</p>
-<p>3. Prove E[X²] ≥ E[X]² using the variance formula.</p>`},
+<p>3. Prove E[X²] ≥ E[X]² using the variance formula, and then prove the identity in (2) by expanding the square.</p>
+<p>4. Derive (3) from the definition of variance. Then show that an equally weighted portfolio of n independent assets, each with variance σ², has variance σ²/n.</p>
+<p>5. Compute the expected log utility of the St Petersburg payout, ∑(1/2ⁿ) ln 2ⁿ. What certain amount gives the same utility?</p>`},
 
-{ id: "s4", track: "Prob", title: "The key distributions", lead: "A handful of distributions describe most randomness you'll model. Know their shapes, their means, and when to reach for each.",
+{ id: "s4", track: "Prob", title: "The key distributions", lead: "A handful of distributions describe most of the randomness quantitative work models, and they are connected by limits rather than being separate facts to memorise. This lesson derives the binomial, Poisson and exponential distributions from first principles, explains why the normal emerges from sums and the lognormal from products, and introduces the fat-tailed distributions that real returns require.",
 body: `<div class="scroll"><table><tr><th>Distribution</th><th>Models</th><th>Mean</th><th>Variance</th></tr>
 <tr><td>Bernoulli(p)</td><td>one yes/no trial</td><td>p</td><td>p(1 − p)</td></tr>
 <tr><td>Binomial(n, p)</td><td>wins in n trials</td><td>np</td><td>np(1 − p)</td></tr>
@@ -3506,24 +3552,48 @@ body: `<div class="scroll"><table><tr><th>Distribution</th><th>Models</th><th>Me
 <tr><td>Exponential(λ)</td><td>waiting time between events</td><td>1/λ</td><td>1/λ²</td></tr>
 <tr><td>Uniform(a, b)</td><td>"anything in a range"</td><td>(a + b)/2</td><td>(b − a)²/12</td></tr>
 <tr><td>Normal(μ, σ²)</td><td>sums of many small effects</td><td>μ</td><td>σ²</td></tr>
-<tr><td>Lognormal</td><td>prices under GBM</td><td>e^(μ+σ²/2)</td><td>see Derivatives track</td></tr></table></div>
+<tr><td>Lognormal</td><td>prices under GBM</td><td>e^(μ+σ²/2)</td><td>(e^(σ²) − 1)e^(2μ+σ²)</td></tr>
+<tr><td>Student t(ν)</td><td>fat-tailed returns, small samples</td><td>0 (ν &gt; 1)</td><td>ν/(ν − 2) (ν &gt; 2)</td></tr></table></div>
+<h3>Counting successes: Bernoulli and binomial</h3>
+<p>A <b>Bernoulli</b> trial succeeds with probability p and fails otherwise. The number of successes in n independent trials is <b>binomial</b>. A particular sequence with k successes has probability p<sup>k</sup>(1 − p)<sup>n−k</sup>, and there are C(n, k) such sequences, so</p>
+<p class="eq">P(K = k) = C(n, k) p<sup>k</sup> (1 − p)<sup>n−k</sup><span>(1)</span></p>
+<p>Its mean np and variance np(1 − p) follow from linearity, since K is a sum of n independent Bernoulli variables. A strategy with a 55% hit rate over 100 trades has 55 expected wins with a standard deviation of √24.75 ≈ 5, so a run of only 45 wins is two standard deviations low but entirely possible. The <b>geometric</b> distribution counts trials until the first success instead.</p>
+<h3>Rare events: Poisson and exponential</h3>
+<p>Let n grow and p shrink with np = λ fixed: many opportunities, each unlikely. Using (1 − λ/n)<sup>n</sup> → e<sup>−λ</sup>, the binomial converges to the <b>Poisson</b> distribution,</p>
+<p class="eq">P(N = k) = e<sup>−λ</sup> λ<sup>k</sup> / k!<span>(2)</span></p>
+<p>which counts defaults in a portfolio, large market moves in a year or orders arriving in a second. Its mean and variance are both λ, a property that is easy to test: counts whose variance greatly exceeds their mean are <b>overdispersed</b>, a sign that events cluster rather than arrive independently, as defaults and market crashes do.</p>
+<p>The waiting time between Poisson events is <b>exponential</b>, with P(T &gt; t) = e<sup>−λt</sup>. It is <b>memoryless</b>: P(T &gt; s + t | T &gt; s) = P(T &gt; t), so having waited gives no information about the remaining wait. Order arrivals in microstructure models and default times in credit models are built on this property, and its failure in real data, where activity begets activity, motivates self-exciting models.</p>
+<div class="wk"><p class="wkh">Worked example: a rare blowup</p><p>A fund has a 2% chance of a blowup each year, independently. Over 20 years the number of blowups is binomial with n = 20, p = 0.02: the chance of at least one is 1 − 0.98²⁰ ≈ 33.2%, and the expected number is 0.4. The Poisson approximation with λ = 0.4 gives 1 − e<sup>−0.4</sup> ≈ 33.0%, nearly identical. A risk that sounds negligible in any one year is likely to arrive within a career.</p></div>
+<h3>Sums and products: normal and lognormal</h3>
+<p>The <b>normal</b> distribution has density (2πσ²)<sup>−1/2</sup> e<sup>−(x−μ)²/(2σ²)</sup>. Its importance comes from the <b>central limit theorem</b>: the standardised sum of many independent variables with finite variance converges to it, whatever their individual distributions. Measurement errors, heights and daily returns over moderate horizons are approximately normal for this reason. Linear combinations of jointly normal variables are again normal, which makes portfolio mathematics tractable.</p>
+<p>Prices compound, so they are products of growth factors, and the logarithm turns products into sums. If log returns are normal, the price is <b>lognormal</b>: always positive and skewed to the right. Its mean e<sup>μ+σ²/2</sup> exceeds its median e<sup>μ</sup>, so the typical outcome is below the average outcome, a gap that widens with volatility and horizon. This is the distribution assumed for prices by Black-Scholes.</p>
+<h3>Fat tails</h3>
+<p>Under the normal distribution, a move beyond five standard deviations should occur about once in 7,000 years of daily data. Real equity markets produce several per decade. Daily returns have kurtosis well above the normal value of 3, and their tails decline like a power law, P(|X| &gt; x) ∝ x<sup>−α</sup>, with α typically between 3 and 5 for stocks (Gabaix et al., 2003). The <b>Student t</b> distribution with 3 to 5 degrees of freedom captures this better than the normal and is the usual first replacement. Its ν/(ν − 2) variance shows the danger: as ν approaches 2 the variance becomes infinite, and estimates of risk built on sample variance become unstable.</p>
 <h3>Connections worth knowing</h3>
 <ul><li>Binomial with large n and small p ≈ Poisson(np).</li>
-<li>Binomial with large n ≈ Normal (Central Limit Theorem).</li>
-<li>Poisson counts ⇔ exponential waiting times, two views of the same random arrivals.</li>
-<li>The exponential is <b>memoryless</b>: having waited 5 minutes doesn't change the expected remaining wait.</li></ul>
-<h3>In quant work</h3>
-<p>Order arrivals are often modelled as Poisson; default counts as Poisson or binomial; returns as normal (wrongly in the tails, see Fat tails); prices as lognormal.</p>`,
-code: [["scipy.stats has them all", `from scipy import stats
-stats.binom(20, 0.3).pmf(6)       # P(exactly 6 wins)
-stats.poisson(4).sf(8)            # P(more than 8 events)
-stats.expon(scale=1/2).mean()     # 0.5`]],
+<li>Binomial with large n ≈ Normal (central limit theorem).</li>
+<li>Waiting times between Poisson events are exponential; the sum of k of them is a gamma distribution.</li>
+<li>exp(Normal) is lognormal; the ratio of a normal to the square root of an independent scaled chi-squared is Student t.</li>
+<li>Student t tends to normal as its degrees of freedom grow.</li></ul>`,
+code: [["Binomial, Poisson and tail comparisons with SciPy", `from scipy import stats
+
+stats.binom(20, 0.02).sf(0), stats.poisson(0.4).sf(0)   # ≈ 0.332 vs 0.330
+
+b = stats.binom(60, 0.05); p = stats.poisson(3)
+[(k, round(b.pmf(k), 4), round(p.pmf(k), 4)) for k in range(7)]
+
+for d in [stats.norm(), stats.t(4)]:
+    sd = d.std()
+    print(2 * d.sf(5 * sd) * 252 * 1000)    # 5-sd days per 1,000 years`]],
 quiz: [
- ["Trades arrive at 3 per second on average (Poisson). Variance of the count per second?", ["3", "9", "√3"], 0, "Poisson's mean equals its variance."],
- ["Expected number of rolls to get a 6?", ["6", "3.5", "5"], 0, "Geometric: 1/p."],
- ["You've waited 10 minutes for a Poisson-arrival bus with mean wait 10. Expected further wait?", ["10 minutes", "0 minutes", "5 minutes"], 0, "The exponential is memoryless."]],
+ ["A strategy wins 55% of trades. Over 100 independent trades, the standard deviation of the number of wins is about…", ["5", "55", "25"], 0, "√(100 × 0.55 × 0.45) ≈ 4.97."],
+ ["Yearly default counts in a portfolio have mean 4 and variance 20. What does that suggest?", ["Defaults cluster rather than arriving independently", "The Poisson model fits well", "Defaults are impossible to model"], 0, "A Poisson count has variance equal to its mean."],
+ ["Why is a lognormal price's mean above its median?", ["The distribution is skewed right by compounding", "Prices are capped above", "Because log returns are skewed left"], 0, "Mean e^(μ+σ²/2), median e^μ."],
+ ["Which property makes the exponential distribution 'memoryless'?", ["P(T > s + t | T > s) = P(T > t)", "Its mean equals its variance", "It is symmetric"], 0, "Waiting gives no information about the remaining wait."]],
 ex: `<p>1. In the lab, set Binomial n = 60, p = 0.05 and compare it with Poisson λ = 3. How close are they?</p>
-<p>2. A fund has a 2% chance of a blowup each year, independently. Probability of at least one blowup in 20 years? Expected number?</p>`},
+<p>2. A fund has a 2% chance of a blowup each year, independently. What is the probability of at least one blowup in 20 years? The expected number?</p>
+<p>3. Derive the Poisson limit (2) from (1) by setting p = λ/n and letting n → ∞.</p>
+<p>4. Prove that the exponential distribution is memoryless, using P(T &gt; t) = e<sup>−λt</sup> and the definition of conditional probability.</p>`},
 
 { id: "s5", track: "Prob", title: "Law of large numbers and the CLT", lead: "Two theorems about averages underlie nearly every statistical claim in finance. The law of large numbers says a sample mean converges to the true mean; the central limit theorem says how its error is distributed on the way. This lesson proves the first, states the second precisely, and shows how both fail on dependent, skewed or fat-tailed data, which describes most financial returns.",
 body: `<h3>The sample mean and its variance</h3>
@@ -3585,99 +3655,190 @@ ex: `<p>1. Use Chebyshev's inequality (3) to find an n that guarantees the share
 <p>4. Using (7), how many years of data are needed to establish a Sharpe ratio of 0.3 at t = 2? If 20 strategies were tried and the best one reported, explain qualitatively why even that many years is not enough.</p>
 <p>5. In the lab, use the lottery source and find the n at which the skewness of the averages drops below 0.3. Compare with the γ/√n rule.</p>`},
 
-{ id: "s6", track: "Prob", title: "Estimation and confidence intervals", lead: "Data gives you an estimate. Statistics tells you how wrong that estimate might be, which is the part most people skip.",
+{ id: "s6", track: "Prob", title: "Estimation and confidence intervals", lead: "Every number in quantitative finance, a mean return, a volatility, a beta, is an estimate from a finite sample, and an estimate without its uncertainty is half a fact. This lesson defines what makes an estimator good, derives maximum likelihood, constructs confidence intervals and explains what they do and do not mean, introduces the bootstrap, and shows why expected returns are far harder to estimate than volatility.",
 body: `<h3>Estimators</h3>
-<p>An estimator is a recipe for guessing a parameter from data: the sample mean for μ, the sample standard deviation for σ. Good estimators are <b>unbiased</b> (right on average) and <b>efficient</b> (low variance). The n − 1 in the sample-variance formula fixes a small bias.</p>
+<p>An <b>estimator</b> is a rule for computing a guess of an unknown parameter θ from data, and because the data are random, so is the estimate. Three properties judge it. Its <b>bias</b> is E[θ̂] − θ, the systematic error. Its <b>variance</b> measures how much it scatters across samples. Their combination is the <b>mean squared error</b>,</p>
+<p class="eq">MSE(θ̂) = E[(θ̂ − θ)²] = Bias² + Variance<span>(1)</span></p>
+<p>An estimator is <b>consistent</b> if it converges to θ as the sample grows. The sample mean x̄ is unbiased for the population mean, with variance σ²/n, so its <b>standard error</b> is σ/√n. The sample variance divides by n − 1 rather than n, <b>Bessel's correction</b>, because deviations are measured from x̄, which is itself fitted to the data and lies closer to them than the true mean does. Decomposition (1) also explains why a slightly biased estimator can be better: shrinkage estimators accept some bias for a large cut in variance, a trade the lessons on covariance estimation and regularisation exploit.</p>
 <h3>Maximum likelihood</h3>
-<p>Pick the parameter values that make the observed data most probable. It's the default method for fitting distributions and models: GARCH, logistic regression and most of statistics run on it.</p>
+<p>Fisher's principle of <b>maximum likelihood</b> chooses the parameter value under which the observed data were most probable. For independent observations with density f(x; θ), maximise the log-likelihood</p>
+<p class="eq">ℓ(θ) = ∑ ln f(xᵢ; θ)<span>(2)</span></p>
+<p>by setting its derivative to zero. For a coin with k heads in n tosses, ℓ(p) = k ln p + (n − k) ln(1 − p), and solving ℓ′(p) = 0 gives p̂ = k/n. For normal data the estimates are the sample mean and the variance with divisor n, slightly biased in small samples. Under regularity conditions maximum likelihood estimators are consistent and asymptotically normal, and their variance approaches the <b>Cramér-Rao bound</b>, the smallest variance any unbiased estimator can achieve, given by the inverse of the Fisher information, the expected curvature of the log-likelihood. A sharply peaked likelihood means the data pin down θ precisely. Fitting GARCH volatility models, default-intensity models and most statistical models in finance is done by maximum likelihood.</p>
 <h3>Confidence intervals</h3>
-<p>x̄ ± t* · s/√n. A 95% interval means that if you repeated the whole procedure many times, 95% of the intervals would contain the truth. It does <i>not</i> mean "95% chance the truth is in this particular interval." The lab draws 100 intervals so you can watch the 95% happen.</p>
+<p>A 95% <b>confidence interval</b> is a range computed from the data by a procedure that captures the true parameter in 95% of repeated samples. For a mean with unknown variance,</p>
+<p class="eq">x̄ ± t<sub>n−1, 0.975</sub> · s/√n<span>(3)</span></p>
+<p>The interpretation is easy to get wrong. The 95% describes the procedure, not this particular interval: once computed, the interval either contains θ or it does not. Saying "there is a 95% probability that θ lies in this interval" requires a Bayesian prior. The lab demonstrates the frequentist meaning: across many samples, about 5% of the intervals miss.</p>
+<div class="wk"><p class="wkh">Worked example: how well do we know a mean return?</p><p>A strategy has 1,000 days of returns with mean 0.05% and standard deviation 1%. The standard error is 1%/√1000 ≈ 0.032%, and the 95% interval is 0.05% ± 1.96 × 0.032%, or −0.012% to 0.112% a day. Annualised by multiplying by 252, that is roughly −3% to +28% a year. Four years of daily data cannot distinguish a worthless strategy from an excellent one.</p></div>
 <h3>Why t, not z?</h3>
-<p>When σ is estimated from the data, extra uncertainty widens the interval. The t-distribution (Student, 1908) accounts for it. By n ≈ 30 it's close to normal.</p>
+<p>Replacing the unknown σ with the sample standard deviation s adds uncertainty, so the standardised mean (x̄ − μ)/(s/√n) is not normal but follows <b>Student's t distribution</b> with n − 1 degrees of freedom. William Gosset derived it in 1908 while working at the Guinness brewery on small agricultural samples, publishing as "Student" because Guinness restricted staff publication. The t distribution has fatter tails than the normal, widening the interval in small samples: with n = 5 the 95% multiplier is 2.78 rather than 1.96. By n = 30 the difference is small, and with thousands of observations it disappears. The derivation assumes normal data; for skewed or fat-tailed data with few observations, coverage can fall short.</p>
+<h3>The bootstrap</h3>
+<p>When no formula for the standard error exists, as for a Sharpe ratio, a median or a maximum drawdown, Efron's (1979) <b>bootstrap</b> estimates it by resampling. Draw n observations with replacement from the data, recompute the statistic, repeat thousands of times, and use the spread of the results. The method treats the sample as a stand-in for the population. For time series it must resample blocks of consecutive observations rather than single days, or it destroys the autocorrelation and volatility clustering in the data and understates the uncertainty.</p>
+<h3>Means are hard, volatilities are easy</h3>
+<p>Merton (1980) showed an asymmetry that shapes all of quantitative finance. The precision of an estimated mean return depends only on the total length of the sample in years, not on how often it is observed: sampling daily instead of monthly over the same decade adds no information about the mean. The precision of an estimated variance, in contrast, improves with sampling frequency, and with intraday data volatility can be measured accurately over a single day. Risk can therefore be measured well and expected return only poorly, which is why portfolio optimisers that rely on estimated means are fragile and why the lessons on testing insist on long samples and skepticism about historical averages.</p>
 <h3>Connection to hypothesis tests</h3>
-<p>A 95% interval excludes 0 exactly when a two-sided test rejects "mean = 0" at the 5% level. Intervals are usually more informative, because they show the size of the effect as well as its sign.</p>`,
-code: [["a 95% interval for a mean return", `from scipy import stats
-n, m, s = len(r), r.mean(), r.std(ddof=1)
-t = stats.t.ppf(0.975, n - 1)
-(m - t * s / n**0.5, m + t * s / n**0.5)`]],
-quiz: [
- ["A 95% confidence interval means…", ["The method catches the truth 95% of the time over repeated samples", "95% chance the truth is in this interval", "95% of data is inside it"], 0, "The confidence is in the procedure."],
- ["Why use t* instead of 1.96 with small samples?", ["σ is estimated too, which adds uncertainty", "t is more accurate for large n", "Tradition"], 0, "Heavier-tailed t."],
- ["A 95% CI for alpha is [−0.5%, 3.1%]. A test of alpha = 0 at 5%…", ["Doesn't reject", "Rejects", "Can't tell"], 0, "The interval contains 0."]],
-ex: `<p>1. In the lab, set n = 3 and 95%. Count the misses over five re-rolls. Is the coverage still about 95%?</p>
-<p>2. Daily returns: mean 0.05%, sd 1%, 1,000 days. Build the 95% interval for the mean. Then annualize the endpoints.</p>`},
+<p>Confidence intervals and tests are two views of one calculation. A 95% interval excludes a value θ₀ exactly when a two-sided test of θ = θ₀ rejects at the 5% level. Intervals carry more information, because they show the size of the effect and the precision with which it is known, not only whether it differs from zero. A result that is statistically significant but whose interval spans a range from trivial to enormous has told us less than its p-value suggests.</p>`,
+code: [["Intervals, coverage and a bootstrap Sharpe ratio", `import numpy as np
+from scipy import stats
+rng = np.random.default_rng(0)
 
-{ id: "la1", track: "Linalg", title: "Vectors and the dot product", lead: "A vector is a list of numbers: portfolio weights, a year of daily returns, a stock's features. Treating it as an arrow turns statistics into geometry.",
-body: `<h3>Vectors</h3>
-<p>A vector is an ordered list: w = (0.6, 0.4) for a portfolio, or r = (r₁, …, r₂₅₂) for a year of returns. You can add vectors (entry by entry) and scale them (multiply every entry). In 2D or 3D you can draw them as arrows; in 252 dimensions you can't, but every rule still works.</p>
-<h3>Length</h3>
-<p>|v| = √(v₁² + v₂² + …), Pythagoras in any number of dimensions. The standard deviation of a demeaned return series is just its length divided by √(n − 1).</p>
-<h3>The dot product</h3>
-<p>a · b = a₁b₁ + a₂b₂ + … = |a| |b| cos θ. It measures how much two vectors point the same way. Two uses you'll see daily:</p>
-<ul><li><b>Portfolio return:</b> w · r. Weights dotted with asset returns.</li>
-<li><b>Correlation:</b> demean two return series and the correlation is exactly cos θ between them. Correlation 0 means perpendicular; −1 means opposite arrows.</li></ul>
-<h3>Projection</h3>
-<p>The projection of b onto a is the part of b that points along a: (a·b / a·a)·a. Regression is a projection: β is how much of the stock's return vector lies along the market's, and the leftover (residual) is perpendicular to the market. That perpendicular part is the "alpha plus noise" quants hunt in.</p>`,
-code: [["vectors in numpy", `import numpy as np
-w = np.array([0.6, 0.4]); r = np.array([0.02, -0.01])
-w @ r                                   # portfolio return 0.008
-a, b = x - x.mean(), y - y.mean()
-a @ b / (np.linalg.norm(a) * np.linalg.norm(b))   # = np.corrcoef(x, y)[0, 1]`]],
+r = rng.normal(0.0005, 0.01, 1000)
+se = r.std(ddof=1) / np.sqrt(len(r))
+lo, hi = r.mean() + np.array([-1, 1]) * stats.t.ppf(0.975, len(r) - 1) * se
+lo * 252, hi * 252                                # annualised interval: very wide
+
+miss = 0
+for _ in range(10_000):
+    x = rng.normal(0, 1, 5)
+    h = stats.t.ppf(0.975, 4) * x.std(ddof=1) / np.sqrt(5)
+    miss += abs(x.mean()) > h
+miss / 10_000                                      # ≈ 0.05 coverage error
+
+sharpe = lambda x: x.mean() / x.std() * np.sqrt(252)
+boot = [sharpe(rng.choice(r, len(r))) for _ in range(2000)]
+np.percentile(boot, [2.5, 97.5])                   # bootstrap interval for the Sharpe ratio`]],
 quiz: [
- ["(1, 2) · (3, −1) = ?", ["1", "5", "7"], 0, "3 − 2."],
- ["Two demeaned return series are perpendicular. Their correlation is…", ["0", "1", "−1"], 0, "cos 90° = 0."],
- ["Portfolio return with weights w and asset returns r is…", ["w · r", "|w| + |r|", "w × r entry by entry, unsummed"], 0, "Weighted sum."]],
+ ["The sample mean of n independent observations with standard deviation σ has standard error…", ["σ/√n", "σ/n", "σ"], 0, "Its variance is σ²/n."],
+ ["What does a 95% confidence interval guarantee?", ["The procedure captures the true value in 95% of repeated samples", "There is a 95% probability the true value lies in this interval", "95% of the data lie inside it"], 0, "The probability describes the procedure, not one computed interval."],
+ ["Why does the interval use the t distribution rather than the normal?", ["Estimating σ with s adds uncertainty, fattening the tails", "Returns are always t-distributed", "The normal cannot be used for means"], 0, "Gosset's 1908 result; the difference vanishes in large samples."],
+ ["Sampling a strategy's returns daily rather than monthly over the same ten years mainly improves the estimate of…", ["Its volatility", "Its mean return", "Both equally"], 0, "Merton (1980): mean precision depends on the time span only."]],
+ex: `<p>1. In the lab, set n = 3 and 95%. Count the misses over five re-rolls. Is the coverage still about 95%?</p>
+<p>2. Daily returns: mean 0.05%, sd 1%, 1,000 days. Build the 95% interval for the mean. Then annualise the endpoints. How many years of data would make the interval exclude zero, if the true mean were 0.05%?</p>
+<p>3. Derive the maximum likelihood estimator of p for k successes in n Bernoulli trials, and check the second-order condition.</p>
+<p>4. Show that E[∑(xᵢ − x̄)²] = (n − 1)σ², which justifies dividing by n − 1.</p>`},
+
+{ id: "la1", track: "LinAlg", title: "Vectors and the dot product", lead: "A portfolio is a vector of weights, a day of market returns is a vector, and the most important statistics in finance, correlation and beta, are geometry in disguise. This lesson defines vectors and their length, derives the geometric meaning of the dot product, proves the Cauchy-Schwarz inequality, and shows that correlation is the cosine of an angle and beta is a projection.",
+body: `<h3>Vectors</h3>
+<p>A <b>vector</b> in n dimensions is an ordered list of n numbers, v = (v₁, …, vₙ). Geometrically it is an arrow from the origin; in data it is a record. A portfolio of three assets with weights 50%, 30% and 20% is the vector w = (0.5, 0.3, 0.2), and the assets' returns on one day form a vector r. Vectors add component by component and scale by multiplying each component, and these two operations, with their familiar rules, are what make a set of objects a <b>vector space</b>. A portfolio's return is a weighted sum, w₁r₁ + … + wₙrₙ, the first example of the dot product below.</p>
+<h3>Length</h3>
+<p>By Pythagoras, applied once per extra dimension, the length or <b>norm</b> of a vector is</p>
+<p class="eq">‖v‖ = √(v₁² + v₂² + … + vₙ²)<span>(1)</span></p>
+<p>The vector (3, 4, 12) has length √(9 + 16 + 144) = 13. Dividing a vector by its length gives a <b>unit vector</b> pointing the same way. Applied to a series of n demeaned returns, the norm is √n times the standard deviation: volatility is a length.</p>
+<h3>The dot product</h3>
+<div class="def"><b>Definition.</b> The dot product of two vectors is the sum of products of their components,
+<p class="eq">a · b = a₁b₁ + a₂b₂ + … + aₙbₙ = ‖a‖ ‖b‖ cos θ<span>(2)</span></p>
+where θ is the angle between them.</div>
+<p>The equality of the algebraic and geometric forms follows from the law of cosines. Expanding ‖a − b‖² = (a − b)·(a − b) gives ‖a‖² + ‖b‖² − 2a·b, while the law of cosines gives ‖a‖² + ‖b‖² − 2‖a‖‖b‖cos θ for the same side of the triangle; comparing the two proves (2). The dot product is positive when vectors point broadly the same way, zero when they are perpendicular, or <b>orthogonal</b>, and negative when they point apart.</p>
+<p>Because |cos θ| ≤ 1, (2) implies the <b>Cauchy-Schwarz inequality</b>, |a · b| ≤ ‖a‖ ‖b‖, with equality only when one vector is a multiple of the other. It is among the most used inequalities in mathematics, and in statistics it is the reason correlation cannot exceed one in magnitude.</p>
+<h3>Correlation is a cosine</h3>
+<p>Take two return series of length n, subtract each one's mean, and call the results x and y. Their sample covariance is x · y/(n − 1) and their standard deviations are ‖x‖/√(n − 1) and ‖y‖/√(n − 1), so the correlation is</p>
+<p class="eq">ρ = (x · y) / (‖x‖ ‖y‖) = cos θ<span>(3)</span></p>
+<p>Correlation is the cosine of the angle between demeaned return vectors. Perfectly correlated series point in the same direction, uncorrelated ones are perpendicular, and a correlation of 0.5 corresponds to an angle of 60°. The picture explains facts that are awkward to see in formulas: correlation ignores scale, since lengthening a vector does not change its direction, and three assets cannot all be strongly negatively correlated with each other, because three vectors cannot all be more than 120° apart.</p>
+<h3>Projection</h3>
+<p>The <b>projection</b> of y onto x is the multiple of x closest to y, the shadow y casts on the line through x:</p>
+<p class="eq">proj<sub>x</sub> y = (x · y / x · x) x<span>(4)</span></p>
+<p>What remains, y minus its projection, is orthogonal to x. This decomposition is the whole of simple regression. If y is a stock's demeaned returns and x the market's, the coefficient x·y/x·x is the stock's <b>beta</b>: the projection is the part of the stock's movement explained by the market, and the orthogonal remainder is its idiosyncratic return. The fraction of the squared length explained, cos²θ = ρ², is the regression's R².</p>
+<div class="wk"><p class="wkh">Worked example: beta from geometry</p><p>A stock's volatility is 30%, the market's is 15%, and their correlation is 0.6. In vector terms, ‖y‖/‖x‖ = 2 and cos θ = 0.6. The projection coefficient is x·y/x·x = (‖y‖/‖x‖) cos θ = 2 × 0.6 = 1.2, so beta is 1.2. The market explains ρ² = 36% of the stock's variance, and the residual has volatility 30% × √(1 − 0.36) = 24%. The angle of about 53° between the vectors summarises all of it.</p></div>
+<h3>High dimensions</h3>
+<p>Geometric intuition from two and three dimensions can mislead in many. Two random vectors in a high-dimensional space are almost always nearly orthogonal: their cosine has standard deviation about 1/√n. Two unrelated return series of 250 days will typically show a sample correlation of up to about ±0.06 from chance alone, and among hundreds of pairs some will show much more. Distinguishing real structure from this noise is the subject of the lessons on covariance estimation and random matrices.</p>`,
+code: [["Correlation as a cosine and beta as a projection", `import numpy as np
+rng = np.random.default_rng(0)
+
+m = rng.normal(0, 0.01, 250)
+s = 1.2 * m + rng.normal(0, 0.012, 250)
+x, y = m - m.mean(), s - s.mean()
+
+cos = x @ y / (np.linalg.norm(x) * np.linalg.norm(y))
+cos, np.corrcoef(m, s)[0, 1]                 # identical, (3)
+beta = x @ y / (x @ x)                       # projection coefficient, (4)
+resid = y - beta * x
+resid @ x                                    # ≈ 0: residual is orthogonal`]],
+quiz: [
+ ["What is the length of the vector (2, 3, 6)?", ["7", "11", "49"], 0, "√(4 + 9 + 36) = √49."],
+ ["Two demeaned return vectors are perpendicular. Their correlation is…", ["0", "1", "−1"], 0, "Correlation is the cosine of the angle between them."],
+ ["A stock has twice the market's volatility and correlation 0.5 with it. Its beta is…", ["1.0", "0.5", "2.0"], 0, "β = ρ × σ_stock / σ_market."],
+ ["Why can't three assets all have correlation −0.9 with each other?", ["Three vectors cannot all be more than 120° apart", "Correlations must be positive", "Covariance matrices must be diagonal"], 0, "cos 120° = −0.5 is the most negative common correlation possible."]],
 ex: `<p>1. In the lab, find two angles that make the dot product exactly 0. What do they have in common?</p>
 <p>2. Compute the length of (3, 4, 12).</p>
-<p>3. In Python, take two price series, demean their returns, and confirm the cosine formula matches np.corrcoef.</p>`},
+<p>3. In Python, take two price series, demean their returns, and confirm the cosine formula matches np.corrcoef.</p>
+<p>4. Prove the Cauchy-Schwarz inequality without angles: expand ‖a − tb‖² ≥ 0 as a quadratic in t and require its discriminant to be non-positive.</p>
+<p>5. Show that if three variables have a common pairwise correlation ρ, then ρ ≥ −1/2, by computing the variance of their sum.</p>`},
 
-{ id: "la2", track: "Linalg", title: "Matrices, determinants and eigenvectors", lead: "A matrix is a machine that moves vectors. Covariance matrices, factor models and PCA all live here.",
+{ id: "la2", track: "LinAlg", title: "Matrices, determinants and eigenvectors", lead: "A matrix is a linear transformation, and the covariance matrix is the most important one in finance. This lesson develops matrix multiplication as composition, interprets the determinant as a volume, derives eigenvalues from the characteristic equation, proves that symmetric matrices have orthogonal eigenvectors, and applies the result to principal components and to the noise that random-matrix theory finds in estimated correlations.",
 body: `<h3>Matrix times vector</h3>
-<p>A 2×2 matrix [[a, b], [c, d]] sends (x, y) to (ax + by, cx + dy). Read the columns: they're where the x-arrow and the y-arrow land. Every other point follows, so grid lines stay straight and evenly spaced. That's what "linear" means.</p>
+<p>An m × n matrix A sends a vector x in n dimensions to the vector Ax in m dimensions, and it does so <b>linearly</b>: A(ax + by) = aAx + bAy. Every linear transformation can be written this way, and the columns of A are exactly where it sends the basis vectors (1, 0, …), (0, 1, …), and so on. The product Ax is the combination of A's columns weighted by the entries of x, equivalently a list of dot products of A's rows with x. In the lab, each matrix is shown by what it does to the unit square: stretching, shearing, rotating or reflecting it.</p>
 <h3>Matrix times matrix</h3>
-<p>AB means "do B, then A." Order matters (AB ≠ BA in general), because rotating then stretching isn't the same as stretching then rotating. The identity matrix I does nothing; the inverse A⁻¹ undoes A.</p>
+<p>Applying B and then A is again linear, and its matrix is the product AB, whose (i, j) entry is the dot product of row i of A with column j of B. Matrix multiplication is <b>composition</b>, which explains its properties. It is associative, since composing three maps in sequence does not depend on grouping, but not commutative: rotating then stretching differs in general from stretching then rotating. The <b>transpose</b> Aᵀ swaps rows and columns, and (AB)ᵀ = BᵀAᵀ. A portfolio's variance is the product wᵀΣw, a row vector, a matrix and a column vector reduced to a single number.</p>
 <h3>The determinant</h3>
-<p>How much A scales area (volume in higher dimensions). det = 0 means space is flattened onto a line, information is destroyed, and A has no inverse. A covariance matrix with det ≈ 0 means some assets are near-copies of each other, and optimizers that need Σ⁻¹ produce absurd weights.</p>
+<p>For a 2 × 2 matrix [[a, b], [c, d]], the <b>determinant</b> ad − bc is the factor by which the transformation scales area, with a negative sign if it flips orientation. In n dimensions it scales n-dimensional volume, and det(AB) = det(A)det(B) because volumes scale in sequence. A determinant of zero means the transformation flattens space onto a lower dimension, so different inputs land on the same output and the transformation cannot be undone: the matrix is <b>singular</b> and has no inverse. A covariance matrix with determinant near zero signals assets that are close to linear combinations of one another, the problem of multicollinearity in the next lesson.</p>
 <h3>Eigenvectors and eigenvalues</h3>
-<p>An eigenvector is a direction the matrix only stretches, never turns: Av = λv. The stretch factor λ is the eigenvalue. Symmetric matrices, like every covariance matrix, have real eigenvalues and <b>perpendicular</b> eigenvectors. For a covariance matrix, those eigenvectors are the independent "directions of risk," and the eigenvalues are how much variance each carries. That's PCA, which you'll use in the Math toolkit track.</p>
+<p>Most vectors change direction when a matrix acts on them. An <b>eigenvector</b> is a nonzero vector whose direction is unchanged, only scaled by its <b>eigenvalue</b> λ:</p>
+<p class="eq">A v = λ v<span>(1)</span></p>
+<p>Rewriting (1) as (A − λI)v = 0, a nonzero solution exists only if A − λI is singular, which gives the <b>characteristic equation</b></p>
+<p class="eq">det(A − λI) = 0<span>(2)</span></p>
+<p>For a 2 × 2 matrix it is the quadratic λ² − (trace)λ + det = 0, so the eigenvalues sum to the trace and multiply to the determinant. A rotation by an angle other than 0° or 180° has no real eigenvectors, since it changes every direction; its characteristic equation has complex roots.</p>
+<div class="wk"><p class="wkh">Worked example: two correlated assets</p><p>Take A = [[3, 1], [1, 3]]. The characteristic equation is (3 − λ)² − 1 = 0, so λ = 4 or λ = 2. For λ = 4, (A − 4I)v = 0 gives v ∝ (1, 1); for λ = 2, v ∝ (1, −1). If A is the covariance matrix of two assets, the direction (1, 1), holding both, carries the larger variance, and the direction (1, −1), long one and short the other, the smaller. The two eigenvectors are perpendicular, and together they rotate the problem into independent pieces: a "market" mode and a "spread" mode.</p></div>
 <h3>The covariance matrix</h3>
-<p>Σ holds every asset's variance on the diagonal and every pair's covariance off it. Portfolio variance is <b>wᵀΣw</b>, one line that replaces pages of pairwise formulas.</p>`,
-code: [["matrices in numpy", `import numpy as np
-S = np.array([[0.04, 0.018], [0.018, 0.09]])
-w = np.array([0.5, 0.5])
-w @ S @ w                       # portfolio variance
-np.linalg.det(S)                # > 0: invertible
-vals, vecs = np.linalg.eigh(S)  # eigh for symmetric matrices`]],
-quiz: [
- ["[[2, 0], [0, 3]] times (1, 1) = ?", ["(2, 3)", "(5, 5)", "(3, 2)"], 0, "Each entry gets its own scale."],
- ["det = 0 means…", ["The matrix flattens space and has no inverse", "The matrix is the identity", "All eigenvalues are 1"], 0, "Area goes to zero."],
- ["Portfolio variance in matrix form?", ["wᵀΣw", "Σw", "w · w"], 0, "A number, from a quadratic form."]],
-ex: `<p>1. In the lab, press Covariance-like. What are the eigenvalues, and which direction is the bigger one?</p>
-<p>2. Find the eigenvalues of [[3, 1], [1, 3]] by hand (solve det(A − λI) = 0).</p>
-<p>3. Why can a rotation matrix (not 0° or 180°) have no real eigenvectors?</p>`},
+<p>The example generalises. A covariance matrix Σ is <b>symmetric</b>, and the <b>spectral theorem</b> guarantees that a symmetric matrix has real eigenvalues and a full set of mutually orthogonal eigenvectors, so Σ = QΛQᵀ with Q orthogonal and Λ diagonal. It is also <b>positive semi-definite</b>: wᵀΣw is a variance and cannot be negative, so every eigenvalue is at least zero. The eigenvectors are the <b>principal components</b>, uncorrelated portfolios, and each eigenvalue is the variance of its portfolio. For a broad stock universe, the first principal component is close to the equally weighted market and typically explains a large share of total variance; for yields, the first three components are the level, slope and curvature of the bonds lesson.</p>
+<h3>Noise in estimated eigenvalues</h3>
+<p>Estimated covariance matrices are noisy, and the noise concentrates in the eigenvalues. Random-matrix theory gives the benchmark: for N uncorrelated assets observed over T periods, the eigenvalues of the sample correlation matrix spread across a predictable range, the Marchenko-Pastur interval with edges (1 ± √(N/T))². Laloux, Cizeau, Bouchaud and Potters (1999) found that for the S&amp;P 500 most eigenvalues fell inside that range, indistinguishable from pure noise; only a handful, led by the market mode, stood clearly above it. The smallest sample eigenvalues are biased toward zero, and optimisers seeking minimum variance pile into exactly those directions, which are artifacts rather than genuinely low-risk portfolios. Cleaning or shrinking the spectrum before optimising is standard practice.</p>`,
+code: [["Eigen-decomposition of a covariance matrix and the noise band", `import numpy as np
+A = np.array([[3., 1.], [1., 3.]])
+vals, vecs = np.linalg.eigh(A)                 # symmetric: real values, orthogonal vectors
+vals, vecs                                     # 2 and 4; (1,-1) and (1,1) up to scale
 
-{ id: "la3", track: "Linalg", title: "Solving systems and least squares", lead: "Regression is linear algebra: the best-fitting coefficients solve one matrix equation. Knowing why tells you when to distrust the answer.",
-body: `<h3>Systems of equations</h3>
-<p>Ax = b packs many equations into one. If A is square and det ≠ 0, there's exactly one solution, x = A⁻¹b. In code you never compute the inverse; you call a solver (np.linalg.solve), which is faster and more accurate.</p>
-<h3>More equations than unknowns</h3>
-<p>Regression has hundreds of data points and a few coefficients: more equations than unknowns, and no exact solution. <b>Least squares</b> picks the β that makes the total squared error smallest. Setting the gradient to zero gives the <b>normal equations</b>: XᵀXβ = Xᵀy, so β̂ = (XᵀX)⁻¹Xᵀy. That's the same formula behind every regression in this course.</p>
-<h3>The geometry</h3>
-<p>Xβ̂ is the projection of y onto the space spanned by X's columns, and the residual is perpendicular to all of them. Regression is "find the closest point you can reach."</p>
-<h3>Multicollinearity</h3>
-<p>When two columns of X are nearly the same (value and quality factors that overlap, or two momentum windows), XᵀX is nearly singular. The individual β's become wildly unstable even though their combined effect is estimated fine. Symptoms: big standard errors, coefficients that flip sign when you add a year of data. Remedies: drop or combine factors, or use ridge regression (Machine learning track).</p>
-<h3>The condition number</h3>
-<p>The ratio of the largest to smallest eigenvalue of XᵀX. Above about 30 be careful; in the thousands, the individual coefficients mean little.</p>`,
-code: [["least squares the right way", `import numpy as np
-X = np.column_stack([np.ones(n), mkt, smb, hml])
-beta, *_ = np.linalg.lstsq(X, y, rcond=None)   # stable, no explicit inverse
-np.linalg.cond(X.T @ X)                         # check before trusting betas`]],
+rng = np.random.default_rng(0)
+N, T = 100, 500
+X = rng.standard_normal((T, N))                # pure noise, no real correlation
+ev = np.linalg.eigvalsh(np.corrcoef(X, rowvar=False))
+q = N / T
+ev.min(), ev.max(), (1 - np.sqrt(q))**2, (1 + np.sqrt(q))**2   # inside the band`]],
 quiz: [
- ["The normal equations are…", ["XᵀXβ = Xᵀy", "Xβ = 0", "XXᵀ = I"], 0, "From setting the gradient of squared error to zero."],
- ["Two nearly identical factors make individual betas…", ["Unstable, with big standard errors", "More precise", "Exactly zero"], 0, "The data can't separate them."],
- ["In code, to solve Ax = b you should…", ["Use a solver like np.linalg.solve", "Compute inv(A) @ b", "Guess and check"], 0, "Faster and numerically safer."]],
+ ["What does det(A) = 0 tell you about a matrix?", ["It flattens space and has no inverse", "It is a rotation", "All its eigenvalues are positive"], 0, "Zero volume scaling means information is lost."],
+ ["A 2 × 2 matrix has trace 7 and determinant 10. Its eigenvalues are…", ["5 and 2", "7 and 10", "3.5 and 3.5"], 0, "They sum to the trace and multiply to the determinant."],
+ ["Why are the principal components of a covariance matrix uncorrelated portfolios?", ["A symmetric matrix has orthogonal eigenvectors that diagonalise it", "Covariance matrices are diagonal", "Eigenvalues are always 1"], 0, "The spectral theorem."],
+ ["Most eigenvalues of a large sample correlation matrix of stocks fall inside the Marchenko-Pastur band. What does that suggest?", ["Those directions are mostly estimation noise", "The stocks are perfectly correlated", "The sample is too long"], 0, "Laloux et al. (1999)."]],
+ex: `<p>1. In the lab, press Covariance-like. What are the eigenvalues, and which direction is the bigger one?</p>
+<p>2. Find the eigenvalues of [[3, 1], [1, 3]] by hand (solve det(A − λI) = 0), and find the eigenvectors.</p>
+<p>3. Why can a rotation matrix (not 0° or 180°) have no real eigenvectors? Write its characteristic equation.</p>
+<p>4. Prove that eigenvectors of a symmetric matrix with distinct eigenvalues are orthogonal: compare u·(Av) and (Au)·v.</p>
+<p>5. For N = 500 stocks and T = 750 days, compute the Marchenko-Pastur band. What does this suggest about using the sample covariance matrix directly in an optimiser?</p>`},
+
+{ id: "la3", track: "LinAlg", title: "Solving systems and least squares", lead: "Linear systems are solved exactly when there are as many independent equations as unknowns, and approximately, by least squares, when there are more. This lesson develops Gaussian elimination and the inverse, derives the normal equations from projection geometry, states the Gauss-Markov theorem, and explains how correlated regressors and ill-conditioned matrices make estimates unstable, along with the standard remedies.",
+body: `<h3>Systems of equations</h3>
+<p>A system of linear equations is the matrix equation Ax = b. With n independent equations in n unknowns, A is square and non-singular, and the unique solution is x = A<sup>−1</sup>b. For a 2 × 2 matrix the inverse is explicit,</p>
+<p class="eq">[[a, b], [c, d]]<sup>−1</sup> = (1/(ad − bc)) [[d, −b], [−c, a]]<span>(1)</span></p>
+<p>which fails exactly when the determinant is zero. In practice the inverse is rarely computed. <b>Gaussian elimination</b> subtracts multiples of equations from one another to reach a triangular system, which is then solved from the bottom up, at a cost growing like n³. Numerical libraries perform the same steps as an LU factorisation, A = LU, and solving with it is faster and more accurate than forming A<sup>−1</sup>.</p>
+<div class="wk"><p class="wkh">Worked example: a 2 × 2 system</p><p>Solve 2x + y = 5 and x + 3y = 10. The determinant is 2 × 3 − 1 × 1 = 5, so by (1) the inverse is (1/5)[[3, −1], [−1, 2]]. Then x = (3 × 5 − 10)/5 = 1 and y = (−5 + 2 × 10)/5 = 3. Check: 2 + 3 = 5 and 1 + 9 = 10. By elimination, subtracting twice the second equation from the first gives −5y = −15, the same answer.</p></div>
+<h3>More equations than unknowns</h3>
+<p>Data give more equations than unknowns. Fitting a line to 250 daily returns gives 250 equations in two unknowns, and no line passes through every point. The <b>least squares</b> solution chooses the coefficients β that minimise the sum of squared errors ‖y − Xβ‖². Setting the gradient to zero, as in the lesson on partial derivatives, gives the <b>normal equations</b></p>
+<p class="eq">XᵀX β̂ = Xᵀy,   β̂ = (XᵀX)<sup>−1</sup>Xᵀy<span>(2)</span></p>
+<p>Legendre published the method in 1805 and Gauss, who claimed to have used it since 1795, connected it to the normal distribution of errors. It remains the most widely used estimation method in science.</p>
+<h3>The geometry</h3>
+<p>The normal equations have a picture. The vectors Xβ, as β varies, form a subspace: the column space of X. Least squares finds the point in that subspace closest to y, which is the <b>orthogonal projection</b> of y onto it. The residual y − Xβ̂ must therefore be perpendicular to every column of X, Xᵀ(y − Xβ̂) = 0, which is exactly (2). The projection lesson for a single vector generalises: regression decomposes y into a part explained by the regressors and a residual orthogonal to all of them, and R² is the squared cosine of the angle between y and its projection.</p>
+<p>Under the classical assumptions, errors with mean zero, equal variance and no correlation, the <b>Gauss-Markov theorem</b> states that least squares has the smallest variance among all linear unbiased estimators. With normal errors, it is also the maximum likelihood estimator. With heteroskedastic or autocorrelated errors, which financial returns usually have, the estimates remain unbiased but the usual standard errors are wrong, and robust versions such as Newey-West must be used.</p>
+<h3>Multicollinearity</h3>
+<p>The covariance of the estimates is σ²(XᵀX)<sup>−1</sup>. When two regressors are highly correlated, XᵀX is close to singular, its inverse is large, and the individual coefficients become very imprecise. For two regressors with correlation ρ, each coefficient's variance is inflated by the <b>variance inflation factor</b></p>
+<p class="eq">VIF = 1 / (1 − ρ²)<span>(3)</span></p>
+<p>At ρ = 0.95 the factor is about 10, so standard errors are more than three times as large as with uncorrelated regressors. The data cannot tell which of two nearly identical variables deserves the credit, though their combined effect, β₁ + β₂, may still be estimated precisely. Regressing a stock on both the market index and an ETF that tracks it is the extreme case: the fit is fine, but the two betas are individually meaningless and may have opposite signs.</p>
+<h3>The condition number</h3>
+<p>The <b>condition number</b> of a matrix, the ratio of its largest to smallest singular value, measures how much relative errors in the inputs can be amplified in the solution. A condition number of 10<sup>k</sup> can cost about k digits of accuracy. Forming XᵀX squares the condition number of X, which is why numerical libraries solve least squares through the QR decomposition or singular value decomposition of X rather than through (2) directly. In portfolio optimisation, the weights Σ<sup>−1</sup>μ inherit the condition number of the covariance matrix, and an ill-conditioned Σ turns small errors in expected returns into huge, unstable positions.</p>
+<h3>Remedies</h3>
+<p>Three standard remedies trade a little bias for a large cut in variance. <b>Ridge regression</b> (Hoerl and Kennard, 1970) adds λI to XᵀX before inverting, which improves the condition number and shrinks coefficients toward zero. <b>Shrinkage</b> of covariance matrices toward a structured target, as Ledoit and Wolf proposed, does the same for portfolio optimisation. And <b>dimension reduction</b> replaces correlated regressors with a few principal components. All three reflect the bias-variance trade-off of the estimation lesson, and all three usually outperform the unbiased estimate out of sample.</p>`,
+code: [["Solving systems, least squares, and multicollinearity", `import numpy as np
+A = np.array([[2., 1.], [1., 3.]]); b = np.array([5., 10.])
+np.linalg.solve(A, b)                                # [1, 3]
+
+rng = np.random.default_rng(0)
+def betas(rho, n=250):
+    z1 = rng.standard_normal(n)
+    z2 = rho * z1 + np.sqrt(1 - rho**2) * rng.standard_normal(n)
+    X = np.column_stack([np.ones(n), z1, z2])
+    y = 1.0 * z1 + 1.0 * z2 + rng.standard_normal(n)
+    return np.linalg.lstsq(X, y, rcond=None)[0][1:], np.linalg.cond(X)
+
+for rho in [0.0, 0.9, 0.99]:
+    est = np.array([betas(rho)[0] for _ in range(500)])
+    print(rho, est[:, 0].std(), est.sum(axis=1).std())   # β₁ unstable, β₁ + β₂ stable`]],
+quiz: [
+ ["Least squares residuals are…", ["Orthogonal to every column of X", "Always zero", "Parallel to y"], 0, "The fitted values are the orthogonal projection of y."],
+ ["Two regressors have correlation 0.9. By roughly what factor is each coefficient's variance inflated?", ["About 5.3", "About 0.9", "About 10"], 0, "VIF = 1/(1 − 0.81)."],
+ ["Why do numerical libraries avoid solving the normal equations directly?", ["Forming XᵀX squares the condition number", "The normal equations are wrong", "It is too slow for small problems"], 0, "QR or SVD on X is more accurate."],
+ ["A stock is regressed on the S&P 500 and an S&P 500 ETF. What happens?", ["The fit is fine but the two betas are individually unstable", "Both betas equal 1", "The regression cannot be run"], 0, "Near-perfect collinearity: only their sum is well determined."]],
 ex: `<p>1. In the lab, find the correlation at which the spread of β₁ first exceeds 0.5. What happens to the spread of β₁ + β₂?</p>
 <p>2. Solve 2x + y = 5, x + 3y = 10 with the inverse of [[2, 1], [1, 3]] (its determinant is 5).</p>
-<p>3. Regress a stock on both the market and an S&P 500 ETF. Predict what happens to the two betas before running it.</p>`},
+<p>3. Regress a stock on both the market and an S&amp;P 500 ETF. Predict what happens to the two betas before running it.</p>
+<p>4. Derive the normal equations (2) by differentiating ‖y − Xβ‖² with respect to β.</p>
+<p>5. Show that for regression of y on a single demeaned regressor x, (2) reduces to β̂ = x·y/x·x, the projection coefficient of the vectors lesson.</p>`},
 
 { id: "py1", track: "Code", title: "Python setup and the essentials", lead: "Quants code every day. Get a real setup on your PC, learn the core language, and learn the handful of gotchas that cause most bugs.",
 body: `<h3>Set up once (Windows)</h3>
@@ -5162,15 +5323,15 @@ const KEY = {
   p3: ["Net work equals the change in kinetic energy; for conservative forces K + U is constant.", "Internal forces cancel in pairs, so total momentum is conserved in every collision; kinetic energy only in elastic ones.", "Noether: each symmetry gives a conservation law; markets conserve only accounting quantities such as net positions and total gamma."],
   p4: ["A linear restoring force gives simple harmonic motion with ω = √(k/m), independent of amplitude; small oscillations near any stable equilibrium are harmonic.", "Damping ratio ζ = c/(2√(mk)) separates underdamped, critically damped and overdamped motion; driving near ω causes resonance.", "Explicit Euler drifts in energy while symplectic Euler does not; noisy damped oscillators are the physics behind mean-reverting spreads."],
   p5: ["A random walk's variance grows linearly in time, so its spread grows like √t, and its distribution tends to normal.", "The density obeys the diffusion (heat) equation ∂p/∂t = D ∂²p/∂x², the same equation Black-Scholes transforms into.", "Brownian motion is continuous, nowhere differentiable, with quadratic variation t; real returns add fat tails, volatility clustering and jumps."],
-  s1: ["Probability is often counting: favourable outcomes ÷ all outcomes.", "Order matters → permutations; order doesn't → combinations.", "\"At least one\" is easiest as 1 − P(none)."],
+  s1: ["Multiply sequential choices, add exclusive cases, subtract overlaps; C(n, k) = n!/(k!(n − k)!) counts unordered selections.", "The birthday problem turns on pairs: 23 people give 253 chances, so a match is more likely than not.", "Testing m worthless ideas at 5% gives 1 − 0.95^m odds of a false discovery; counting only works when outcomes are equally likely."],
   s2: ["Bayes' rule in odds form: posterior odds equal prior odds times the likelihood ratio.", "When the prior is low, even strong evidence leaves most positives false: with 1% real ideas, 90% power and 5% false positives, only about 15% of passing backtests are real.", "Information depends on the process that produced it, and independence assumptions are where models most often fail."],
-  s3: ["Expected value is the probability-weighted average.", "E[X + Y] = E[X] + E[Y], always.", "Averaging n independent things shrinks the spread by √n."],
-  s4: ["Binomial counts wins, Poisson counts rare events, exponential times the waits.", "The normal describes sums of many small effects.", "Real returns have fatter tails than the normal."],
+  s3: ["Expectation is linear for any variables, dependent or not; Var(X) = E[X²] − E[X]².", "Var(aX + b) = a²Var(X) and Var(X + Y) = Var(X) + Var(Y) + 2Cov(X, Y); averages shrink variance like 1/n.", "Chebyshev bounds tails for any distribution; St Petersburg and Jensen show why concave utility, not expected value alone, governs decisions."],
+  s4: ["Binomial counts successes; with many rare chances it becomes Poisson, whose waiting times are memoryless exponentials.", "Sums tend to normal by the central limit theorem; compounded prices are lognormal, with mean above median.", "Real returns have power-law tails with α ≈ 3–5; Student t is the usual first replacement for the normal."],
   s5: ["The sample mean is unbiased with standard error σ/√n, so halving uncertainty takes four times the data.", "The CLT makes averages approximately normal whatever the source, but skewness fades only like γ/√n and the theorem fails under infinite variance.", "Dependence shrinks the effective sample: with autocorrelation ρ, n_eff ≈ n(1 − ρ)/(1 + ρ), and a Sharpe ratio S needs about (2/S)² years to reach t = 2."],
-  s6: ["An estimate without an error band is half an answer.", "\"95% confidence\" describes the method's hit rate, not this one interval.", "If the interval includes 0, you haven't shown an effect."],
-  la1: ["Vectors are lists of numbers you can treat as arrows.", "The dot product measures alignment; correlation is the cosine of the angle.", "Portfolio return = weights · returns."],
-  la2: ["A matrix is a function that moves vectors.", "Determinant 0 means information is lost and there's no inverse.", "A covariance matrix's eigenvectors are the independent directions of risk."],
-  la3: ["Least squares finds the best-fit coefficients: β = (XᵀX)⁻¹Xᵀy.", "Regression is a projection onto the factors.", "Overlapping factors make individual coefficients unstable."],
+  s6: ["Mean squared error is bias² plus variance; the sample mean's standard error is σ/√n.", "Maximum likelihood picks the parameter that makes the data most probable and reaches the Cramér-Rao bound asymptotically.", "A 95% interval is a procedure that captures the truth 95% of the time; means need long spans, volatility only high frequency (Merton, 1980)."],
+  la1: ["A vector's length is √(∑vᵢ²); the dot product equals ‖a‖‖b‖cos θ, and Cauchy-Schwarz bounds it.", "Correlation is the cosine of the angle between demeaned return vectors.", "Beta is the projection coefficient x·y/x·x; the residual is orthogonal and R² = cos²θ."],
+  la2: ["A matrix is a linear map; multiplying matrices composes maps, so order matters.", "The determinant scales volume, zero meaning singular; eigenvalues solve det(A − λI) = 0.", "Symmetric covariance matrices have orthogonal eigenvectors (principal components); most sample eigenvalues of large correlation matrices are noise."],
+  la3: ["Square non-singular systems have x = A⁻¹b, solved in practice by elimination or LU.", "Least squares projects y onto the column space of X, giving the normal equations XᵀXβ = Xᵀy; Gauss-Markov makes it best linear unbiased.", "Collinearity inflates variance by 1/(1 − ρ²) and ill-conditioning loses digits; ridge, shrinkage and PCA trade bias for stability."],
   py1: ["Use a virtual environment for each project.", "Vectorize with numpy instead of writing loops.", "Watch for aliasing, float equality and off-by-one bugs."],
   py2: ["pct_change, shift, rolling, resample and cumprod do most of the work.", "Lag every signal with shift(1) before trading on it.", "Never fill missing data backward: it leaks the future."],
   py3: ["Free data (the French library) lets you test ideas over 100 years.", "Always compare with buy-and-hold, after costs, in both halves of the sample.", "Spotting look-ahead and survivorship on sight is the core skill."],
@@ -5528,6 +5689,13 @@ function renderHome(toCourses) {
 { const fc = document.getElementById("footCrest"), hc = document.querySelector(".brand .crest"); if (fc && hc) fc.src = hc.getAttribute("src"); }
 /* ---------- PRIMARY SOURCES: the original papers each lesson rests on ---------- */
 const SRC = {
+  la3: [["Strang, G. (2016). <i>Introduction to Linear Algebra</i> (5th ed.). Wellesley-Cambridge Press.", "Chapter 4: projections and least squares."], ["Trefethen, L. N., &amp; Bau, D. (1997). <i>Numerical Linear Algebra</i>. SIAM.", "Conditioning and QR-based least squares."], ["Hoerl, A. E., &amp; Kennard, R. W. (1970). Ridge regression: Biased estimation for nonorthogonal problems. <i>Technometrics</i>, 12(1), 55–67.", "Ridge regression."], ["Newey, W. K., &amp; West, K. D. (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. <i>Econometrica</i>, 55(3), 703–708.", "Robust standard errors."]],
+  la2: [["Strang, G. (2016). <i>Introduction to Linear Algebra</i> (5th ed.). Wellesley-Cambridge Press.", "Chapters 5–6: determinants and eigenvalues."], ["Laloux, L., Cizeau, P., Bouchaud, J.-P., &amp; Potters, M. (1999). Noise dressing of financial correlation matrices. <i>Physical Review Letters</i>, 83(7), 1467–1470.", "Random-matrix theory applied to stock correlations."]],
+  la1: [["Strang, G. (2016). <i>Introduction to Linear Algebra</i> (5th ed.). Wellesley-Cambridge Press.", "Chapter 1: vectors, lengths and dot products."], ["Axler, S. (2015). <i>Linear Algebra Done Right</i> (3rd ed.). Springer.", "Inner products and the Cauchy-Schwarz inequality."]],
+  s6: [["Casella, G., &amp; Berger, R. L. (2002). <i>Statistical Inference</i> (2nd ed.). Duxbury.", "Estimators, likelihood and intervals."], ["Student. (1908). The probable error of a mean. <i>Biometrika</i>, 6(1), 1–25.", "The t distribution."], ["Efron, B. (1979). Bootstrap methods: Another look at the jackknife. <i>Annals of Statistics</i>, 7(1), 1–26.", "The bootstrap."], ["Merton, R. C. (1980). On estimating the expected return on the market. <i>Journal of Financial Economics</i>, 8(4), 323–361.", "Means need long spans; variances improve with frequency."]],
+  s4: [["Blitzstein, J. K., &amp; Hwang, J. (2019). <i>Introduction to Probability</i> (2nd ed.). CRC Press.", "Chapters 3–5: the named distributions and their connections."], ["Gabaix, X., Gopikrishnan, P., Plerou, V., &amp; Stanley, H. E. (2003). A theory of power-law distributions in financial market fluctuations. <i>Nature</i>, 423, 267–270.", "Power-law tails in returns."], ["Cont, R. (2001). Empirical properties of asset returns: Stylized facts and statistical issues. <i>Quantitative Finance</i>, 1(2), 223–236.", "Fat tails and volatility clustering."]],
+  s3: [["Blitzstein, J. K., &amp; Hwang, J. (2019). <i>Introduction to Probability</i> (2nd ed.). CRC Press.", "Chapters 4–5: expectation and variance."], ["Bernoulli, D. (1738/1954). Exposition of a new theory on the measurement of risk. <i>Econometrica</i>, 22(1), 23–36.", "The St Petersburg paradox and expected utility."]],
+  s1: [["Blitzstein, J. K., &amp; Hwang, J. (2019). <i>Introduction to Probability</i> (2nd ed.). CRC Press.", "Chapter 1: counting and naive probability."], ["Harvey, C. R., Liu, Y., &amp; Zhu, H. (2016). …and the cross-section of expected returns. <i>Review of Financial Studies</i>, 29(1), 5–68.", "Multiple testing across hundreds of factors."]],
   p5: [["Bachelier, L. (1900). Théorie de la spéculation. <i>Annales scientifiques de l'École Normale Supérieure</i>, 17, 21–86.", "The first random-walk model of prices."], ["Einstein, A. (1905). Über die von der molekularkinetischen Theorie der Wärme geforderte Bewegung von in ruhenden Flüssigkeiten suspendierten Teilchen. <i>Annalen der Physik</i>, 17, 549–560.", "Brownian motion explained by molecular collisions."], ["Mandelbrot, B. (1963). The variation of certain speculative prices. <i>Journal of Business</i>, 36(4), 394–419.", "Fat tails in commodity prices."], ["Samuelson, P. A. (1965). Rational theory of warrant pricing. <i>Industrial Management Review</i>, 6(2), 13–39.", "Geometric Brownian motion for prices."]],
   p4: [["French, A. P. (1971). <i>Vibrations and Waves</i>. Norton.", "Damped and driven oscillators."], ["Hairer, E., Lubich, C., &amp; Wanner, G. (2006). <i>Geometric Numerical Integration</i> (2nd ed.). Springer.", "Symplectic methods and energy conservation."], ["Dallard, P., et al. (2001). The London Millennium Footbridge. <i>The Structural Engineer</i>, 79(22), 17–33.", "Pedestrian-induced lateral resonance."]],
   p3: [["Noether, E. (1918). Invariante Variationsprobleme. <i>Nachrichten von der Gesellschaft der Wissenschaften zu Göttingen</i>, 235–257.", "Symmetries and conservation laws."], ["Feynman, R. P., Leighton, R. B., &amp; Sands, M. (1963). <i>The Feynman Lectures on Physics</i>, Vol. I, ch. 4, 10. Addison-Wesley.", "Energy and momentum conservation."]],
