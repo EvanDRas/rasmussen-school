@@ -2791,28 +2791,58 @@ ex: `<p>1. In the lab, set n = 10 and compare left-edge, right-edge and midpoint
 <p>2. By hand, use the Fundamental Theorem: ∫₀^π sin x dx. (The antiderivative of sin is −cos.)</p>
 <details><summary>Hint for 1</summary><p>x² is increasing on [0, 2], so a rectangle's left edge is its lowest point.</p></details>`},
 
-{ id: "c4", track: "Calc", title: "Exponentials, logs and e", lead: "Money compounds, populations grow and volatility drags. Exponentials and logs are the language for all of it.",
-body: `<h3>e from compounding</h3>
-<p>$1 at 100% interest, compounded n times a year, grows to (1 + 1/n)ⁿ. As n → ∞ that approaches e ≈ 2.71828. In general, continuous compounding at rate r for t years gives e^(rt).</p>
-<h3>Why e is special</h3>
-<p>eˣ is the only function (up to scaling) that is its own derivative: the rate of growth equals the current amount, which is exactly what compounding is. Its inverse is the <b>natural log</b>: ln(eˣ) = x.</p>
-<h3>Log rules worth memorizing</h3>
-<ul><li>ln(a·b) = ln a + ln b, so multiplication becomes addition.</li>
-<li>ln(aᵇ) = b·ln a.</li>
-<li>For small x, ln(1 + x) ≈ x (from the Taylor lesson).</li></ul>
+{ id: "c4", track: "Calc", title: "Exponentials, logs and e", lead: "Growth that is proportional to size is exponential, and finance is full of it: interest, compounding returns, inflation, decay of signals. This lesson derives the number e from compounding, defines the exponential and logarithm precisely, and develops log returns, the representation of returns in which most of quantitative finance is written.",
+body: `<h3>Compounding and the number e</h3>
+<p>An amount P invested at annual rate r and compounded n times a year grows in t years to P(1 + r/n)<sup>nt</sup>. As compounding becomes more frequent, the growth factor approaches a limit. Taking logarithms and using ln(1 + x) ≈ x for small x,</p>
+<p class="eq">nt · ln(1 + r/n) → rt,   so   (1 + r/n)<sup>nt</sup> → e<sup>rt</sup><span>(1)</span></p>
+<p>where e = lim (1 + 1/n)<sup>n</sup> ≈ 2.71828. Jacob Bernoulli encountered this limit in 1683 while studying exactly this problem of compound interest. The convergence is quick: $100 at 5% for ten years grows to $162.89 with annual compounding, $164.70 with monthly, and $164.87 with continuous compounding. The difference between conventions is small for any single deposit, but it must be tracked carefully when comparing quoted rates.</p>
+<h3>The exponential function</h3>
+<div class="def"><b>Definition.</b> The exponential function is the unique function satisfying
+<p class="eq">d/dx eˣ = eˣ,   e⁰ = 1<span>(2)</span></p>
+equivalently, eˣ = ∑<sub>k≥0</sub> xᵏ/k! = 1 + x + x²/2 + x³/6 + ….</div>
+<p>Equation (2) is the mathematical statement of compounding: the rate of growth equals the current amount. More generally, any quantity whose rate of change is proportional to its size, dy/dt = ky, satisfies y(t) = y(0)e<sup>kt</sup>. Positive k gives growth (money at interest, an unchecked epidemic); negative k gives decay (a discounted cash flow, the fading predictive power of a signal, the price of a zero-coupon bond approaching par). The exponential converts addition into multiplication: e<sup>a+b</sup> = eᵃ eᵇ, so growth over two periods is the product of growth in each.</p>
+<h3>The natural logarithm</h3>
+<p>The natural logarithm is the inverse of the exponential: ln(eˣ) = x. It can also be defined as an area, ln x = ∫₁ˣ dt/t, from which d/dx ln x = 1/x follows immediately. Its algebraic rules mirror those of the exponential:</p>
+<p class="eq">ln(ab) = ln a + ln b,   ln(aᵇ) = b ln a,   ln(1 + x) = x − x²/2 + x³/3 − …<span>(3)</span></p>
+<p>The first rule is the reason logarithms were invented: Napier published them in 1614 to turn the multiplications of astronomy into additions. Finance uses them for the same reason. Wealth is a product of growth factors, and its logarithm is a sum, to which the law of large numbers and the central limit theorem apply.</p>
 <h3>Log returns</h3>
-<p>A simple return is P₁/P₀ − 1; a log return is ln(P₁/P₀). Log returns <b>add over time</b> (the total is the sum of daily log returns), which makes them much easier to work with statistically. +10% then −10% is −1% in simple terms, and in logs ln 1.1 + ln 0.9 = −0.01 directly. Quants usually model log prices as random walks, which is the GBM in the Derivatives track.</p>
-<p><b>Rule of 72:</b> doubling time ≈ 72 / (rate in %). It comes from ln 2 ≈ 0.693, nudged up to 72 because 72 divides evenly by many numbers.</p>`,
-code: [["simple vs log returns in pandas", `import numpy as np
+<p>For a price moving from P₀ to P₁, the <b>simple return</b> is R = P₁/P₀ − 1 and the <b>log return</b>, or continuously compounded return, is</p>
+<p class="eq">r = ln(P₁/P₀) = ln(1 + R)<span>(4)</span></p>
+<p>Each form has an aggregation property the other lacks. Log returns <b>add over time</b>: the log return from P₀ to P<sub>T</sub> is the sum of the daily log returns, because the ratios telescope. Simple returns <b>add across assets</b>: a portfolio's simple return is the weighted average of its holdings' simple returns, while no such rule holds for log returns. Time-series modelling therefore uses log returns, and portfolio construction uses simple returns.</p>
+<p>By (3), r = R − R²/2 + …, so the two agree for small moves and diverge for large ones, with the log return always the smaller. That gap has a precise consequence. If simple returns have mean μ and volatility σ, the expected log return is approximately</p>
+<p class="eq">E[r] ≈ μ − σ²/2<span>(5)</span></p>
+<p>and it is E[r], not μ, that governs long-run growth, since terminal wealth is P₀ exp(∑ r<sub>t</sub>). This is the volatility drag developed in the lesson on returns and compounding.</p>
+<div class="wk"><p class="wkh">Worked example: up 50%, down 50%</p><p>A stock rises 50% and then falls 50%. The simple returns average 0%, yet the price ends at 1.5 × 0.5 = 0.75 of where it started. The log returns are ln 1.5 ≈ +0.405 and ln 0.5 ≈ −0.693, which sum to ln 0.75 ≈ −0.288. Log returns record the loss directly; the arithmetic average of simple returns hides it.</p></div>
+<h3>Doubling times and the rule of 72</h3>
+<p>Money growing at rate r per period doubles when (1 + r)<sup>T</sup> = 2, so</p>
+<p class="eq">T = ln 2 / ln(1 + r) ≈ 0.693 / r × (1 + r/2)<span>(6)</span></p>
+<p>using the first two terms of (3). For r near 8% the right side is close to 72/(100r), which is the origin of the <b>rule of 72</b>: a doubling time of about 72 divided by the rate in percent. The number 72 is used rather than 69.3 partly because of the correction factor and partly because it divides evenly by 2, 3, 4, 6, 8, 9 and 12. For continuous compounding, the exact rule is 69.3/r.</p>
+<h3>Logarithmic scales and elasticities</h3>
+<p>Two further uses recur throughout the course. On a <b>logarithmic chart</b>, equal vertical distances represent equal percentage changes, so a series growing at a constant rate plots as a straight line; long price histories should always be viewed this way, or every early movement looks negligible. And in a regression of ln y on ln x, the slope is an <b>elasticity</b>: the percentage change in y associated with a one percent change in x, a unit-free quantity that can be compared across markets and periods.</p>`,
+code: [["Simple and log returns", `import numpy as np
+
 simple = prices.pct_change()
 logret = np.log(prices / prices.shift(1))
-logret.sum()            # total log return = ln(last / first)`]],
+
+logret.sum(), np.log(prices.iloc[-1] / prices.iloc[0])   # equal: logs add over time
+
+# volatility drag, equation (5)
+mu, sig = simple.mean() * 252, simple.std() * np.sqrt(252)
+logret.mean() * 252, mu - sig**2 / 2                      # approximately equal
+
+# doubling time, equation (6)
+r = 0.08
+np.log(2) / np.log(1 + r), 72 / 8                         # 9.01 vs 9`]],
 quiz: [
- ["$100 at 5% compounded continuously for 10 years?", ["100·e^0.5 ≈ $164.87", "$150", "$162.89"], 0, "e^(rt) with rt = 0.5. Yearly compounding would give $162.89."],
- ["Log returns of +0.02, −0.01 and +0.03 over three days. Total log return?", ["0.04", "0.0006", "Can't add them"], 0, "Log returns add."],
- ["ln(e⁵ · e²) = ?", ["7", "10", "e⁷"], 0, "ln(ab) = ln a + ln b."]],
-ex: `<p>1. Using only the rule of 72, how long does money take to double at 9%? Check the exact answer in the lab.</p>
-<p>2. A stock goes +50% then −50%. Compute the simple total return and the sum of the log returns. Explain why the stock lost money.</p>`},
+ ["$100 at 5% compounded continuously for 10 years grows to…", ["100·e^0.5 ≈ $164.87", "$150", "$162.89"], 0, "Continuous compounding gives e^(rt) with rt = 0.5. Annual compounding gives $162.89."],
+ ["Daily log returns of +0.02, −0.01 and +0.03. What is the total log return over the three days?", ["0.04", "0.0006", "They cannot be added"], 0, "Log returns add over time because the price ratios telescope."],
+ ["Which representation of returns adds across the assets in a portfolio?", ["Simple returns", "Log returns", "Both"], 0, "A portfolio's simple return is the weighted average of its holdings' simple returns; no such identity holds for log returns."],
+ ["Simple returns average 10% a year with 30% volatility. Approximately what is the expected log return?", ["5.5%", "10%", "1%"], 0, "E[r] ≈ μ − σ²/2 = 0.10 − 0.045."]],
+ex: `<p>1. Prove that (1 + 1/n)<sup>n</sup> is increasing in n. (Hint: apply the AM–GM inequality to the n + 1 numbers 1, 1 + 1/n, …, 1 + 1/n.)</p>
+<p>2. A bank quotes 6% compounded monthly. What is the equivalent continuously compounded rate, and the equivalent annual rate?</p>
+<p>3. Derive (5) by taking expectations in the expansion r = R − R²/2 + …, and state what is neglected.</p>
+<p>4. Use (6) to show that the rule of 72 is most accurate near 8%. At what rate does the rule of 69.3 do better?</p>
+<p>5. A portfolio holds two assets equally. One returns +20%, the other −20%. Compute the portfolio's simple and log return, and show that averaging the two assets' log returns gives the wrong answer.</p>`},
 
 { id: "c5", track: "Calc", title: "Taylor series and approximations", lead: "Any smooth function, zoomed in, looks like a polynomial. That single idea powers delta-gamma hedging, duration-convexity and Itô's lemma.",
 body: `<h3>The formula</h3>
@@ -3119,27 +3149,65 @@ quiz: [
 ex: `<p>1. In the lab, set Binomial n = 60, p = 0.05 and compare it with Poisson λ = 3. How close are they?</p>
 <p>2. A fund has a 2% chance of a blowup each year, independently. Probability of at least one blowup in 20 years? Expected number?</p>`},
 
-{ id: "s5", track: "Prob", title: "Law of large numbers and the CLT", lead: "Averages settle down, and they settle into a bell curve. These two theorems are why statistics works at all.",
-body: `<h3>Law of large numbers</h3>
-<p>The average of many independent draws converges to the true mean. It's why casinos always win in aggregate, and why one lucky year says little about a strategy.</p>
-<h3>Central Limit Theorem</h3>
-<p>The average of n independent draws, from almost <i>any</i> distribution with finite variance, is approximately normal with mean μ and standard deviation <b>σ/√n</b>. That's why the bell curve is everywhere, and why t-stats and confidence intervals work even when individual data points aren't normal.</p>
-<h3>The fine print that matters in finance</h3>
-<ul><li><b>Independence:</b> correlated draws converge more slowly (effective N, from Statistics of the track record).</li>
-<li><b>Skew:</b> very lopsided sources (a lottery ticket, a crash-selling strategy) need a much bigger n before averages look normal. The lab's lottery source shows this.</li>
-<li><b>Infinite variance:</b> with tails fat enough (a power-law exponent below 2), the CLT fails outright. Real returns are near that edge in extreme samples.</li></ul>
-<h3>The √n law</h3>
-<p>To halve your uncertainty you need four times the data. It's the single most important scaling rule in empirical finance, and it's why a 3-month track record is nearly meaningless.</p>`,
-code: [["CLT by simulation", `import numpy as np
-draws = np.random.exponential(size=(100_000, 30))   # skewed source
-means = draws.mean(axis=1)
-means.std(), 1 / np.sqrt(30)                         # both ≈ 0.183`]],
+{ id: "s5", track: "Prob", title: "Law of large numbers and the CLT", lead: "Two theorems about averages underlie nearly every statistical claim in finance. The law of large numbers says a sample mean converges to the true mean; the central limit theorem says how its error is distributed on the way. This lesson proves the first, states the second precisely, and shows how both fail on dependent, skewed or fat-tailed data, which describes most financial returns.",
+body: `<h3>The sample mean and its variance</h3>
+<p>Let X₁, …, X<sub>n</sub> be independent and identically distributed (<b>i.i.d.</b>) with mean μ and finite variance σ². The object of study is the sample mean, X̄<sub>n</sub> = (X₁ + … + X<sub>n</sub>)/n. Linearity of expectation gives E[X̄<sub>n</sub>] = μ, and because variances of independent variables add,</p>
+<p class="eq">Var(X̄<sub>n</sub>) = (1/n²) · nσ² = σ²/n,  so  SD(X̄<sub>n</sub>) = σ/√n<span>(1)</span></p>
+<p>The quantity σ/√n is the <b>standard error</b> of the mean. Everything in this lesson elaborates equation (1): the mean is unbiased, its error shrinks, and it shrinks at the rate 1/√n rather than 1/n.</p>
+<h3>Law of large numbers</h3>
+<div class="def"><b>Theorem (weak law of large numbers).</b> For i.i.d. X<sub>i</sub> with finite mean μ, and any ε &gt; 0,
+<p class="eq">P(|X̄<sub>n</sub> − μ| ≥ ε) → 0  as n → ∞<span>(2)</span></p></div>
+<p>When σ² is finite the proof takes one line. <b>Chebyshev's inequality</b> states that for any random variable Y with finite variance, P(|Y − E[Y]| ≥ ε) ≤ Var(Y)/ε². Applying it to Y = X̄<sub>n</sub> and using (1),</p>
+<p class="eq">P(|X̄<sub>n</sub> − μ| ≥ ε) ≤ σ² / (nε²)<span>(3)</span></p>
+<p>which tends to zero. The <b>strong law</b> asserts more: with probability one, the sequence X̄<sub>n</sub> itself converges to μ. Jacob Bernoulli proved the first version for coin tosses in <i>Ars Conjectandi</i> (1713), calling it his "golden theorem".</p>
+<p>The law is routinely misread. It does not say that luck "evens out". A fair coin that has produced ten more heads than tails owes nothing to tails, and the expected gap after any further number of tosses is still ten. The <i>proportion</i> of heads converges to one half because the excess of ten is divided by an ever larger n, not because it is repaid. In fact the absolute difference between heads and tails typically grows, like √n. Averages converge; totals wander. The calculator below lets you watch both at once.</p>
+<h3>The central limit theorem</h3>
+<p>The law of large numbers says where X̄<sub>n</sub> goes. The central limit theorem (CLT) describes the shape of its error along the way.</p>
+<div class="def"><b>Theorem (Lindeberg–Lévy CLT).</b> For i.i.d. X<sub>i</sub> with mean μ and finite variance σ² &gt; 0,
+<p class="eq">Z<sub>n</sub> = (X̄<sub>n</sub> − μ) / (σ/√n)  →  N(0, 1)  in distribution<span>(4)</span></p></div>
+<p>The remarkable feature is that nothing about the shape of the X<sub>i</sub> survives except μ and σ. Dice, coin flips, exponential waiting times and daily returns all produce sample means that are approximately normal once n is large enough. This is why t-statistics and confidence intervals are used on data that is plainly not normal, and why the normal distribution appears wherever many small independent effects are added.</p>
+<div class="wk"><p class="wkh">Worked example: is a 1% monthly average convincing?</p><p>A strategy has 36 monthly returns with sample mean 1.0% and standard deviation 5.0%. By (1) the standard error of the mean is 5.0/√36 ≈ 0.83%, and by (4) the statistic</p>
+<p class="eq">t = 1.0 / 0.83 ≈ 1.2</p>
+<p>is approximately standard normal if the true mean is zero. A value of 1.2 or more occurs about 12% of the time by chance alone. Three years of data cannot distinguish this strategy from one with no edge at all.</p></div>
+<h3>How fast: skew and the Berry–Esseen bound</h3>
+<p>The CLT is a limit, and limits say nothing about any particular n. The rate is governed by the third moment. The <b>Berry–Esseen theorem</b> (Berry, 1941; Esseen, 1942) bounds the worst-case gap between the distribution of Z<sub>n</sub> and the normal:</p>
+<p class="eq">sup<sub>x</sub> |P(Z<sub>n</sub> ≤ x) − Φ(x)| ≤ C ρ / (σ³ √n),  ρ = E|X − μ|³<span>(5)</span></p>
+<p>with a constant C below 0.48. A more intuitive version follows from the cumulants: if each X<sub>i</sub> has skewness γ, the sum of n of them has skewness γ/√n, and its excess kurtosis falls as 1/n. A lottery ticket paying a large prize with probability one in a million has skewness near 1,000, so averages of it remain visibly skewed until n is in the tens of millions. Strategies that sell insurance, collecting small premiums and occasionally paying large claims, sit at the other extreme of the same problem: their averages look reassuringly normal and positive long before the rare loss has had a fair chance to appear.</p>
+<h3>When the theorems fail</h3>
+<p>Each hypothesis of (4) can fail in financial data, and each failure has a different consequence.</p>
+<p><b>Dependence.</b> If returns are autocorrelated, the variances in (1) no longer simply add; covariance terms enter. For a stationary series with lag-one autocorrelation ρ decaying geometrically (an AR(1) process),</p>
+<p class="eq">Var(X̄<sub>n</sub>) ≈ (σ²/n) · (1 + ρ)/(1 − ρ),  so  n<sub>eff</sub> = n (1 − ρ)/(1 + ρ)<span>(6)</span></p>
+<p>Positively autocorrelated returns, typical of illiquid assets whose reported prices are smoothed, carry less information than their count suggests: with ρ = 0.5, three hundred observations are worth one hundred. Overlapping data does the same: monthly returns sampled every day share most of their days and are nowhere near independent.</p>
+<p><b>Infinite variance.</b> The CLT requires σ² &lt; ∞. If the tails of X decay like a power law with exponent α &lt; 2, the variance is infinite, the normalisation √n is wrong, and sums converge instead to a non-normal <b>stable distribution</b>. The extreme case is the Cauchy distribution, for which the mean of n draws has exactly the same distribution as a single draw: averaging achieves nothing. Mandelbrot (1963) proposed that cotton prices behaved this way. Later evidence put the tail exponent of daily stock returns near 3, inside the range where the CLT technically holds but converges slowly, as the lesson on fat tails explains.</p>
+<p><b>Non-stationarity.</b> Both theorems assume every observation is drawn from the same distribution. Markets change: regimes shift, strategies become crowded, regulation alters the game. A longer sample reduces the standard error of the average only if the past and the future share a mean worth estimating.</p>
+<h3>The √n law in practice</h3>
+<p>Equation (1) implies that halving an estimate's uncertainty requires four times the data. In finance this is a severe constraint, because data arrives at a fixed rate and cannot be bought. For an annualised Sharpe ratio S measured over T years, the t-statistic is approximately S√T (Lo, 2002). Reaching t = 2 therefore requires</p>
+<p class="eq">T ≥ (2 / S)²  years<span>(7)</span></p>
+<p>A Sharpe ratio of 0.5, respectable for a diversified long-term strategy, needs sixteen years of data to be distinguished from zero at conventional significance; a ratio of 1.0 needs four. Mean returns are, in this precise sense, very hard to learn. Volatility is far easier: it can be estimated from daily or intraday data, where n is large over short calendar spans. This asymmetry, that risk is measurable while expected return is barely so, shapes much of portfolio practice, from the reliance on risk models to the distrust of short track records.</p>`,
+code: [["The law of large numbers and the CLT by simulation", `import numpy as np
+rng = np.random.default_rng(0)
+
+# CLT on a skewed source: exponential draws, n = 30
+means = rng.exponential(size=(100_000, 30)).mean(axis=1)
+means.std(), 1 / np.sqrt(30)            # both ≈ 0.183, as in (1)
+
+# skewness of the mean falls like γ/√n (γ = 2 for the exponential)
+from scipy import stats
+stats.skew(means), 2 / np.sqrt(30)       # both ≈ 0.37
+
+# effective sample size under AR(1) dependence, equation (6)
+rho, n = 0.5, 300
+n * (1 - rho) / (1 + rho)                # 100`]],
 quiz: [
- ["Population sd 20, sample size 100. Sd of the sample mean?", ["2", "20", "0.2"], 0, "20/√100."],
- ["To cut the standard error in half, you need…", ["4× the data", "2× the data", "√2 × the data"], 0, "SE ∝ 1/√n."],
- ["The CLT needs the original data to be normal.", ["False", "True"], 0, "The CLT holds for almost any distribution with finite variance."]],
-ex: `<p>1. In the lab with the lottery source, find the n where skewness of the averages drops below 0.3.</p>
-<p>2. A strategy's monthly returns have mean 1% and sd 5%. After 36 months, what's the standard error of the average monthly return? Is a 1% average convincing?</p>`},
+ ["A fair coin has come up heads 10 more times than tails. After 1,000 further tosses, what is the expected excess of heads over tails?", ["Still 10", "Close to 0, because the law of large numbers evens it out", "About 32, because the gap grows like √n"], 0, "Future tosses have expected difference zero, so the expected gap stays 10. The proportion converges because 10 is divided by a growing n, not because it is repaid."],
+ ["Population sd 20, sample size 100. What is the standard error of the sample mean?", ["2", "20", "0.2"], 0, "σ/√n = 20/√100."],
+ ["A source has skewness 6. Roughly how many draws must be averaged before the skewness of the average falls to 0.3?", ["400", "20", "36"], 0, "Skewness of the mean is γ/√n, so √n = 6/0.3 = 20 and n = 400."],
+ ["Daily returns have lag-one autocorrelation 0.5. How much information do 300 days carry, compared with 300 independent days?", ["About as much as 100 independent days", "More, because the trend is clearer", "Exactly the same"], 0, "n_eff = n(1 − ρ)/(1 + ρ) = 300 × 0.5/1.5 = 100."]],
+ex: `<p>1. Use Chebyshev's inequality (3) to find an n that guarantees the share of heads in n fair tosses lies within 1 percentage point of 50% with probability at least 95%. Then use the CLT (4) to find the n that actually achieves this. Why is the Chebyshev answer so much larger?</p>
+<p>2. Show that if X has a Cauchy distribution then the mean of n independent copies is again Cauchy with the same scale. (Hint: the characteristic function of the standard Cauchy is e<sup>−|t|</sup>.) What does this imply about averaging?</p>
+<p>3. Derive equation (6) for an AR(1) process with autocorrelation ρ<sup>k</sup> at lag k, using Var(∑X<sub>i</sub>) = ∑<sub>i,j</sub> Cov(X<sub>i</sub>, X<sub>j</sub>) and letting n grow large.</p>
+<p>4. Using (7), how many years of data are needed to establish a Sharpe ratio of 0.3 at t = 2? If 20 strategies were tried and the best one reported, explain qualitatively why even that many years is not enough.</p>
+<p>5. In the lab, use the lottery source and find the n at which the skewness of the averages drops below 0.3. Compare with the γ/√n rule.</p>`},
 
 { id: "s6", track: "Prob", title: "Estimation and confidence intervals", lead: "Data gives you an estimate. Statistics tells you how wrong that estimate might be, which is the part most people skip.",
 body: `<h3>Estimators</h3>
@@ -3340,47 +3408,117 @@ ex: `<p>1. Run the script. Does timing beat buy-and-hold on CAGR? On maximum dra
 <p>3. Raise the cost per switch to 0.5%. At what cost does the advantage disappear?</p>
 <p>4. Find all seven bugs in the lab.</p>`},
 
-{ id: "m1", track: "Math", title: "Distributions and fat tails", lead: "Returns aren't normal. The middle looks normal, but the tails are where careers end.",
-body: `<h3>The normal distribution and its limits</h3>
-<p>The bell curve is defined by a mean and a standard deviation; 68% of outcomes fall within 1σ, 95% within 2σ and 99.7% within 3σ. It's the default assumption in most finance formulas, and it badly underestimates extreme moves.</p>
+{ id: "m1", track: "Math", title: "Distributions and fat tails", lead: "Most financial formulas assume returns are normally distributed. They are not, and the discrepancy is concentrated exactly where losses are largest. This lesson measures the departure with moments and tail exponents, introduces the Student t as a working model, traces fat tails to changing volatility, and draws the consequences for risk measurement.",
+body: `<h3>The normal benchmark</h3>
+<p>A random variable X is normal with mean μ and standard deviation σ if its density is</p>
+<p class="eq">f(x) = (1 / (σ√(2π))) · exp(−(x − μ)² / (2σ²))<span>(1)</span></p>
+<p>About 68% of its mass lies within one σ of the mean, 95% within two and 99.7% within three. Its tails decay like exp(−x²/2), faster than any power of x, so extreme values are not merely rare but vanishingly so. The probability of a fall of five standard deviations or more is about 2.9 × 10<sup>−7</sup>; for daily returns that is one day in roughly 14,000 years of trading.</p>
+<p>The normal assumption is attractive for good reasons. The central limit theorem makes it the natural model for sums of many small shocks, it is fully described by two parameters, and it makes portfolio variance, option prices and value at risk solvable in closed form. Bachelier (1900) and later Black and Scholes (1973) built on it. The question is not whether it is convenient but where it is wrong.</p>
+<div class="wk"><p class="wkh">Worked example: October 19, 1987</p><p>On Black Monday the S&amp;P 500 fell about 20.5%. Daily volatility in the preceding year had been roughly 1%, so the fall was a move of about 20 standard deviations. Under (1) its probability is near 10<sup>−88</sup>. The universe is only about 3.5 × 10<sup>12</sup> trading days old. Either the market experienced an event of incomprehensible improbability, or the model is wrong. The second explanation is the only reasonable one.</p></div>
+<h3>Skewness and kurtosis</h3>
+<p>Departures from normality are first measured by the standardised third and fourth moments:</p>
+<p class="eq">skewness γ = E[(X − μ)³] / σ³,   kurtosis κ = E[(X − μ)⁴] / σ⁴<span>(2)</span></p>
+<p>For the normal, γ = 0 and κ = 3; <b>excess kurtosis</b> is κ − 3. Equity index returns typically show negative skewness (falls are larger and faster than rises) and excess kurtosis well above zero. Cont (2001) lists these among the <b>stylized facts</b> of asset returns, regularities that hold across markets, periods and instruments.</p>
+<p>A distribution with positive excess kurtosis at fixed variance has more mass in two places: the far tails and the centre. Quiet days are more common than the normal predicts, and so are violent ones; the shoulders, moderate moves of one to two σ, are thinner. A fat-tailed series therefore looks calmer than a normal one most of the time, which is part of what makes it dangerous.</p>
+<p>Sample moments are a poor guide in practice. The fourth moment is dominated by the few largest observations, so sample kurtosis jumps whenever a crash enters or leaves the window. Including or excluding October 1987 alone can roughly halve or double the measured excess kurtosis of daily S&amp;P 500 returns. That instability is itself evidence about the tails, as the next section explains.</p>
 <h3>Fat tails</h3>
-<p>Real daily stock returns have far more big moves than the normal predicts. On October 19, 1987, the S&P 500 fell about 20% in one day, which under a normal model is an event you'd essentially never see in the lifetime of the universe. Empirically, the tails of returns decay like a power law with an exponent around 3, often called the "inverse cubic law."</p>
-<h3>Measuring it</h3>
-<ul><li><b>Skewness:</b> asymmetry. Stocks usually have negative skew: slow rises, sudden crashes.</li>
-<li><b>Kurtosis:</b> tail weight. The normal has kurtosis 3 (excess 0); daily stock returns are often well above that.</li>
-<li><b>Student-t:</b> a simple fat-tailed model; fewer degrees of freedom ν means fatter tails.</li></ul>
-<div class="callout">Any risk number computed with a normal assumption (VaR, option prices, "6-sigma event") should be read as a <i>lower bound</i> on the danger.</div>`,
-code: [["check your data's tails", `from scipy import stats
-r = prices.pct_change().dropna()
-stats.skew(r), stats.kurtosis(r)          # excess kurtosis: normal = 0
-(abs(r - r.mean()) > 4 * r.std()).mean()  # how often 4σ+ days happen`]],
-quiz: [
- ["Daily returns with excess kurtosis 8 have, compared with a normal…", ["More extreme days and more quiet days", "Fewer extreme days", "The same tails"], 0, "Fat tails come with a taller, narrower middle."],
- ["A model says a loss is a '10-sigma event.' The most likely explanation?", ["The model's distribution is wrong", "Extraordinary bad luck", "A data error, always"], 0, "Under a normal, 10σ essentially never happens."],
- ["Stocks typically show which skew?", ["Negative: crashes are sharper than rallies", "Positive", "Zero"], 0, "Prices take the stairs up and the elevator down."]],
-ex: `<p>1. In the lab at ν = 3.5, how often do fat tails predict a 5σ day? How about the normal?</p>
-<p>2. Find the ν where a 4σ day happens about once a year under fat tails.</p>`},
+<p>A more stable description concerns the tail directly. Returns are said to have a <b>power-law tail</b> with exponent α if, for large x,</p>
+<p class="eq">P(|X| &gt; x) ≈ C x<sup>−α</sup><span>(3)</span></p>
+<p>Studying millions of returns on US stocks, Gopikrishnan and co-authors (1998) estimated α ≈ 3 for both individual stocks and indices, a regularity called the <b>inverse cubic law</b>. A consequence of (3) is that moments of order α and above are infinite. With α near 3 the variance exists but the fourth moment does not, so population kurtosis is infinite and sample kurtosis never settles down: each larger sample tends to find a larger extreme. The tail exponent is usually estimated from the largest k observations with the <b>Hill estimator</b>, whose result depends uncomfortably on the choice of k, an honest reminder of how little data exists in any tail.</p>
+<p>The practical difference between exponential and polynomial decay is large. Under the normal, a move twice as big is not twice as rare but astronomically rarer. Under a power law with α = 3, a move twice as big is only 2³ = 8 times rarer. The calculator below compares the two at matched volatility.</p>
+<h3>The Student t as a working model</h3>
+<p>A convenient fat-tailed family is the Student t distribution with ν degrees of freedom. Its tails follow (3) with α = ν, it approaches the normal as ν → ∞, and for ν &gt; 2 and ν &gt; 4 respectively,</p>
+<p class="eq">Var(T<sub>ν</sub>) = ν / (ν − 2),   excess kurtosis = 6 / (ν − 4)<span>(4)</span></p>
+<p>To compare it fairly with a normal, rescale it to unit variance by multiplying by √((ν − 2)/ν). Fitted to daily equity returns, ν typically lands between 3 and 5.</p>
+<div class="wk"><p class="wkh">Worked example: a 5σ day under t₃</p><p>With ν = 3 the scaling factor is √(1/3), so a fall of 5 standard deviations corresponds to T₃ &lt; −5√3 ≈ −8.66. The t₃ distribution assigns this a probability of about 0.0016, compared with 2.9 × 10<sup>−7</sup> under the normal: a ratio of about 5,600. The normal says one such day in 14,000 years; the t says one every two or three years. The second figure is far closer to experience.</p></div>
+<h3>Where fat tails come from: changing volatility</h3>
+<p>Mandelbrot (1963) observed that in commodity prices "large changes tend to be followed by large changes", a property now called <b>volatility clustering</b>. It offers a mechanism for fat tails that requires no exotic distribution. Suppose each day's return is normal, but with a volatility that itself varies: r = σ<sub>t</sub> Z with Z standard normal. Then</p>
+<p class="eq">κ(r) = 3 · E[σ<sub>t</sub>⁴] / (E[σ<sub>t</sub>²])²  ≥ 3<span>(5)</span></p>
+<p>by Jensen's inequality, with equality only if volatility is constant. A <b>mixture of normals</b> is fat-tailed. GARCH models (Bollerslev, 1986) make this precise by letting today's variance depend on yesterday's squared return, and they reproduce much of the observed kurtosis. Dividing each return by a good estimate of its current volatility removes a large share of the excess kurtosis, though not all of it: the remainder, the jumps, is what the volatility-modelling lesson cannot forecast.</p>
+<h3>Consequences for risk and pricing</h3>
+<p>Every risk number computed under a normal assumption should be read as a lower bound on the danger. Value at risk at the 99% level estimated as 2.33σ understates the true quantile when tails are fat, and the understatement grows rapidly at higher confidence levels. In August 2007 the chief financial officer of Goldman Sachs said the firm had seen 25-standard-deviation moves several days in a row. Statements of that kind are best read as a confession that the model's distribution was wrong rather than as a description of bad luck.</p>
+<p>Option markets learned this in 1987. Before the crash, implied volatilities for S&amp;P 500 options were roughly equal across strikes, as Black-Scholes assumes. Since then out-of-the-money puts have traded at persistently higher implied volatility than calls, a pattern called the <b>volatility skew</b>. The skew is the market's price for the left tail that the normal model omits, and the lesson on Black-Scholes shows how to read it.</p>`,
+code: [["Measuring tails in a return series", `import numpy as np
+from scipy import stats
 
-{ id: "m2", track: "Math", title: "Correlation and diversification", lead: "Diversification is the only free lunch in finance, and correlation decides how much lunch you get.",
-body: `<h3>Covariance and correlation</h3>
-<p>Covariance measures how two variables move together. Correlation ρ rescales it to between −1 and +1. Correlation captures only <i>linear</i> co-movement: two series can be strongly related and still have ρ ≈ 0.</p>
-<h3>Portfolio variance</h3>
-<p>For two assets, σp² = w₁²σ₁² + w₂²σ₂² + 2w₁w₂ρσ₁σ₂. For N equally weighted assets with the same vol and pairwise correlation, σp = σ·√(ρ + (1 − ρ)/N). As N grows, risk falls to a floor of σ√ρ, the part you can't diversify away (market risk).</p>
-<h3>Correlations aren't stable</h3>
-<p>In crises, correlations jump toward 1 and everything falls together, exactly when you needed diversification most. Correlation estimated in calm times flatters a portfolio.</p>
-<h3>Correlation isn't causation</h3>
-<p>Two series can correlate because a third thing drives both, or purely by chance when you test many pairs (the luck-test lesson). Trending series correlate spuriously all the time (Time series lesson).</p>`,
-code: [["correlation matrix and portfolio vol", `import numpy as np
-R = returns[['AAPL','MSFT','XOM']]
-C = R.cov() * 252                  # annualized covariance matrix
-w = np.array([1/3, 1/3, 1/3])
-np.sqrt(w @ C @ w)                 # portfolio volatility`]],
+r = prices.pct_change().dropna()
+stats.skew(r), stats.kurtosis(r)            # excess kurtosis: normal = 0
+
+# how often do 4σ days occur, versus the normal's prediction?
+z = (r - r.mean()) / r.std()
+(abs(z) > 4).mean(), 2 * stats.norm.sf(4)   # observed vs ≈ 6.3e-5
+
+# Hill estimator of the tail exponent from the k largest losses
+x = np.sort(-r[r < 0].values)[::-1]
+k = 100
+alpha = 1 / np.mean(np.log(x[:k] / x[k]))    # often ≈ 3 for equities
+
+# fat tails from changing volatility: kurtosis falls after scaling
+vol = r.rolling(21).std().shift(1)
+stats.kurtosis((r / vol).dropna())`]],
 quiz: [
- ["Stocks with 30% vol and average correlation 0.25. Minimum risk with infinitely many?", ["15%", "0%", "7.5%"], 0, "30% × √0.25."],
- ["Correlation = 0 means…", ["No linear relationship; there could still be a nonlinear one", "The variables are independent", "One causes the other"], 0, "y = x² on symmetric x has ρ = 0."],
- ["In a market crash, correlations typically…", ["Rise sharply", "Fall to zero", "Stay put"], 0, "Diversification fails when it's needed most."]],
-ex: `<p>1. In the lab, at ρ = 0.3, how many stocks get you within 10% of the floor? Check with the formula.</p>
-<p>2. Two assets, each 20% vol, ρ = −0.5, 50/50 weights. Compute the portfolio vol by hand.</p>`},
+ ["Daily returns with excess kurtosis 8, at the same variance as a normal, have…", ["More extreme days and more quiet days, and fewer moderate ones", "Fewer extreme days", "The same tails but a wider middle"], 0, "At fixed variance, kurtosis moves mass from the shoulders into both the centre and the tails."],
+ ["A risk model reports that yesterday's loss was a 10-sigma event. What is the most reasonable conclusion?", ["The model's distribution is wrong", "Extraordinary bad luck", "The data must contain an error"], 0, "Under a normal, 10σ has probability near 10⁻²³. A wrong model is far likelier than that."],
+ ["If returns have a power-law tail with exponent α = 3, which moment is infinite?", ["The fourth, so population kurtosis does not exist", "The second, so variance does not exist", "None of them"], 0, "Moments of order α and above diverge. With α = 3, variance is finite but the fourth moment is not."],
+ ["Each day's return is normal, but volatility changes from day to day. The unconditional distribution is…", ["Fat-tailed, with kurtosis above 3", "Exactly normal", "Thin-tailed, with kurtosis below 3"], 0, "A mixture of normals with different variances has κ = 3E[σ⁴]/E[σ²]² ≥ 3, by Jensen's inequality."]],
+ex: `<p>1. Using (3) with α = 3, if 4σ days occur twice a year, how often should 8σ days occur? What does the normal predict for the same ratio?</p>
+<p>2. Prove (5). Then take volatility to be 0.5% with probability 1/2 and 1.5% with probability 1/2, and compute the kurtosis of the mixture.</p>
+<p>3. From (4), at what ν does the Student t first have finite kurtosis? Why does that make ν ≈ 3 to 5 awkward for estimating kurtosis from data?</p>
+<p>4. In the lab at ν = 3.5, how often do fat tails predict a 5σ day, and how often does the normal? Find the ν at which a 4σ day happens about once a year.</p>
+<p>5. A colleague estimates 99% value at risk as 2.33 times daily volatility. Using the t₃ model scaled to unit variance, compute the true 99% quantile and the 99.9% quantile, and compare each with the normal figure. At which confidence level is the normal more misleading?</p>`},
+
+{ id: "m2", track: "Math", title: "Correlation and diversification", lead: "Diversification is the one free lunch in finance, and correlation determines its size. This lesson derives portfolio variance from covariance, finds the floor below which diversification cannot reduce risk, and then examines the three ways correlation misleads in practice: it is estimated with large error, it changes exactly when it matters, and it says nothing about dependence in the tails.",
+body: `<h3>Covariance and correlation</h3>
+<div class="def"><b>Definition.</b> For random variables X and Y with means μ<sub>X</sub>, μ<sub>Y</sub> and standard deviations σ<sub>X</sub>, σ<sub>Y</sub>,
+<p class="eq">Cov(X, Y) = E[(X − μ<sub>X</sub>)(Y − μ<sub>Y</sub>)],   ρ<sub>XY</sub> = Cov(X, Y) / (σ<sub>X</sub>σ<sub>Y</sub>)<span>(1)</span></p></div>
+<p>Covariance is <b>bilinear</b>: Cov(aX + bY, Z) = a Cov(X, Z) + b Cov(Y, Z). This single property generates all of portfolio arithmetic. The Cauchy–Schwarz inequality gives |Cov(X, Y)| ≤ σ<sub>X</sub>σ<sub>Y</sub>, so the correlation lies between −1 and +1, reaching the bounds only when Y is an exact linear function of X.</p>
+<p>Correlation measures <i>linear</i> association and nothing else. If X is symmetric about zero and Y = X², then Y is completely determined by X, yet ρ = 0, because the positive and negative halves cancel. Independence implies zero correlation; the converse is false. Financial returns supply real examples: an option's payoff depends strongly on its underlying, and volatility is strongly related to the size of past returns, but neither relationship is linear.</p>
+<h3>Portfolio variance</h3>
+<p>Let a portfolio hold weights w<sub>i</sub> in N assets with returns X<sub>i</sub>. By bilinearity its variance is the sum of every pairwise covariance:</p>
+<p class="eq">σ<sub>p</sub>² = ∑<sub>i</sub>∑<sub>j</sub> w<sub>i</sub>w<sub>j</sub> Cov(X<sub>i</sub>, X<sub>j</sub>) = wᵀΣw<span>(2)</span></p>
+<p>where Σ is the covariance matrix. For two assets this is σ<sub>p</sub>² = w₁²σ₁² + w₂²σ₂² + 2w₁w₂ρσ₁σ₂. Unless ρ = 1, the portfolio's volatility is strictly less than the weighted average of the two volatilities. That gap is the benefit of diversification, and it costs nothing in expected return.</p>
+<p>The structure becomes clear in the symmetric case. Suppose N assets each have volatility σ and every pair has correlation ρ, and the portfolio is equally weighted. Of the N² terms in (2), N are variances, each σ²/N², and N(N − 1) are covariances, each ρσ²/N². Summing,</p>
+<p class="eq">σ<sub>p</sub>² = σ² [ ρ + (1 − ρ)/N ]<span>(3)</span></p>
+<p>As N grows, the second term vanishes and σ<sub>p</sub> falls to a floor of σ√ρ. Risk specific to individual assets, <b>idiosyncratic risk</b>, diversifies away; risk shared by all of them, <b>systematic risk</b>, does not. This decomposition is the foundation of the capital asset pricing model, which argues that only systematic risk should earn a premium, because only systematic risk cannot be avoided.</p>
+<div class="wk"><p class="wkh">Worked example: how many stocks are enough?</p><p>Individual stocks have volatility around 30% and average pairwise correlation around 0.25. The floor is 30% × √0.25 = 15%. With 20 stocks, (3) gives σ<sub>p</sub> = 30% × √(0.25 + 0.75/20) ≈ 16.1%, already within 8% of the floor. Most of diversification's benefit arrives with the first few dozen holdings. The remainder of the risk is the market itself, which no amount of stock selection removes; it can only be hedged or held in smaller size.</p></div>
+<h3>Estimation error</h3>
+<p>Equation (2) requires Σ, which must be estimated. For bivariate normal data, the sample correlation from n observations has standard error approximately</p>
+<p class="eq">SE(ρ̂) ≈ (1 − ρ²) / √n<span>(4)</span></p>
+<p>Five years of monthly data, n = 60, estimates a true correlation of 0.3 with a standard error of about 0.12, so the estimate might easily be anywhere from 0.1 to 0.5. The problem compounds with size. A covariance matrix of N assets has N(N + 1)/2 distinct entries: for the S&amp;P 500, about 125,000 parameters, estimated from perhaps 1,260 daily observations per stock over five years. The sample matrix is then dominated by noise, and an optimiser that exploits it will concentrate in whatever pairs appear, by accident, to hedge each other.</p>
+<p>The standard remedy is <b>shrinkage</b>: pull the sample matrix toward a structured target, such as constant correlation or a factor model, with a weight chosen to minimise expected error. Ledoit and Wolf (2004) derived the optimal weight in closed form, and their estimator is now a default in practice. It is an application of the same principle as Bayesian updating: a noisy estimate should be combined with a sensible prior in proportion to their precision.</p>
+<h3>Correlation is not stable</h3>
+<p>Diversification is most valuable in a crisis, and that is when it tends to fail. Longin and Solnik (2001), using extreme value theory on international equity markets, found that correlations rise in bear markets but not in bull markets: countries fall together more than they rise together. Portfolios diversified on the basis of average correlations therefore carry more crash risk than their volatility suggests.</p>
+<p>Measuring this effect requires care. Forbes and Rigobon (2002) showed that correlation computed over a high-volatility period is mechanically higher even when the underlying relationship is unchanged, because conditioning on large moves magnifies the common component. After correcting for this bias, much of the apparent "contagion" in emerging-market crises disappeared, leaving what they called interdependence: correlation that was always there but became visible when volatility rose. Both papers lead to the same practical conclusion. Stress tests should use correlations from stressed periods, not long-run averages.</p>
+<h3>Dependence in the tails</h3>
+<p>Correlation summarises dependence across the whole distribution. Risk managers care most about joint extremes: the probability that one asset crashes given that another has. Two pairs of assets can share the same correlation and differ completely in this <b>tail dependence</b>. A <b>copula</b> separates a joint distribution into its marginal distributions and the structure that links them, allowing tail dependence to be modelled directly.</p>
+<p>The cost of ignoring this was demonstrated in 2007 and 2008. The Gaussian copula, popularised for pricing pools of credit by Li (2000), has zero tail dependence: however correlated two loans are on average, under the model their defaults become independent in the extreme. Collateralised debt obligations priced and rated with it assumed that widespread simultaneous defaults were nearly impossible. When house prices fell nationally, the defaults arrived together.</p>
+<h3>Correlation is not causation</h3>
+<p>A correlation between two series may reflect a common cause rather than a link between them: two stocks in the same industry move together because both respond to the same news. It may be a consequence of search, since testing thousands of pairs guarantees some impressive correlations by chance, as the lesson on the luck test quantifies. And two series that both trend, such as two price levels, produce large correlations with no relationship at all; Granger and Newbold (1974) called these <b>spurious regressions</b>. Correlations between returns are far more trustworthy than correlations between prices.</p>`,
+code: [["Covariance, portfolio volatility and shrinkage", `import numpy as np
+from sklearn.covariance import LedoitWolf
+
+R = returns[["AAPL", "MSFT", "XOM"]].dropna()
+S = R.cov() * 252                      # sample covariance, annualised
+w = np.array([1/3, 1/3, 1/3])
+np.sqrt(w @ S @ w)                     # portfolio volatility, equation (2)
+
+# shrunk covariance (Ledoit-Wolf)
+lw = LedoitWolf().fit(R.values)
+S_lw = lw.covariance_ * 252
+lw.shrinkage_                          # weight on the structured target
+
+# symmetric case, equation (3)
+sig, rho, N = 0.30, 0.25, 20
+sig * np.sqrt(rho + (1 - rho) / N)     # ≈ 0.161`]],
+quiz: [
+ ["Stocks have 30% volatility and average pairwise correlation 0.25. What is the lowest volatility an equally weighted portfolio can reach as the number of stocks grows?", ["15%", "0%", "7.5%"], 0, "From (3), the floor is σ√ρ = 30% × 0.5."],
+ ["Correlation between X and Y is zero. What follows?", ["There is no linear relationship, though there may be a nonlinear one", "X and Y are independent", "Neither can be used to predict the other"], 0, "If X is symmetric and Y = X², then ρ = 0 although Y is a function of X."],
+ ["Five years of monthly data estimate a correlation of 0.3. Roughly what is the standard error?", ["About 0.12", "About 0.01", "About 0.3"], 0, "SE ≈ (1 − ρ²)/√n = 0.91/√60 ≈ 0.12."],
+ ["Correlations measured during a market crash are higher than in calm periods. Forbes and Rigobon argue that part of this is…", ["A mechanical bias from conditioning on high volatility", "Proof that markets become irrational in crises", "Caused by lower trading volume"], 0, "Higher volatility magnifies the common component, raising measured correlation even if the relationship is unchanged."]],
+ex: `<p>1. Derive (3) from (2), counting the variance and covariance terms explicitly. Then find the smallest N for which σ<sub>p</sub> is within 10% of the floor when ρ = 0.3, and check your answer in the lab.</p>
+<p>2. Two assets each have 20% volatility and correlation −0.5. Compute the volatility of a 50/50 portfolio. Find the weights that minimise variance for a general ρ, and show that with ρ = −1 the portfolio can be riskless.</p>
+<p>3. Let X be standard normal and Y = X². Compute Cov(X, Y) directly and explain the result. Construct a second example in which ρ = 0 but P(Y &gt; 1 | X &gt; 1) = 1.</p>
+<p>4. Using (4), how many monthly observations are needed to estimate a correlation of 0.5 to within ±0.05 (one standard error)? How many years is that? What does it imply about trusting correlations estimated from a single business cycle?</p>`},
 
 { id: "m3", track: "Math", title: "Linear algebra and PCA", lead: "A portfolio is a vector, risk is a matrix, and the matrix's eigenvectors reveal the hidden factors driving everything.",
 body: `<h3>Vectors and matrices in finance</h3>
@@ -3469,30 +3607,61 @@ quiz: [
 ex: `<p>1. In the lab, set α = 0.05, β = 0.94 and then α = 0.2, β = 0.75. Same persistence, different behaviour. Describe it.</p>
 <p>2. Note the excess kurtosis of the returns at high α. Where did the fat tails come from if every daily shock is normal?</p>`},
 
-{ id: "mk1", track: "Markets", title: "Market mechanics", lead: "Before strategies: the plumbing. Orders, shorting, margin and futures decide what you can actually trade, and how you can be forced out.",
-body: `<h3>Orders</h3>
-<ul><li><b>Market order:</b> trade now at the best available price. Certain to fill, uncertain price.</li>
-<li><b>Limit order:</b> trade only at your price or better. Certain price, uncertain fill. Resting limit orders form the order book.</li>
-<li><b>Stop order:</b> becomes a market order once a trigger price trades. In a fast drop it can fill far below the trigger.</li></ul>
-<p>The <b>bid</b> is the best price someone will pay; the <b>ask</b> is the best price someone will sell at. Crossing the spread is a cost every strategy pays.</p>
-<h3>Shorting</h3>
-<p>Borrow shares, sell them now, buy them back later to return them. You profit if the price falls. The catches: losses are unlimited (a price can rise without limit), you pay a borrow fee (very high for hard-to-borrow stocks), you owe any dividends, and the lender can recall the shares. Crowded shorts can be squeezed: rising prices force short sellers to buy, which pushes prices higher still.</p>
-<h3>Margin</h3>
-<p>Buying with borrowed money. In US stock accounts the usual initial requirement is 50% (2× leverage), and the maintenance minimum is at least 25% of the position's value (brokers often set it higher). Fall below it and you get a <b>margin call</b>: add cash or be liquidated, usually near the worst price.</p>
-<h3>Futures</h3>
-<p>A contract to buy or sell something at a set price on a future date. You post margin (often 5–10% of the contract's value), so futures are leveraged, and gains and losses are settled every day (<b>mark-to-market</b>). The fair futures price is the spot price plus the cost of carrying it: F = S·e^((r − q)T), with r the interest rate and q the dividend or yield. Quant funds trade futures heavily because they're cheap, liquid and easy to go long or short.</p>
-<h3>Settlement</h3>
-<p>US stock trades settle one business day later (T+1, since May 2024). Futures settle daily. These details matter when you model cash and financing costs.</p>`,
-code: [["fair futures price", `import math
+{ id: "mk1", track: "Markets", title: "Market mechanics", lead: "Every strategy is ultimately a sequence of orders sent into a market with rules of its own. This lesson describes how modern exchanges match buyers and sellers, why the spread exists and who earns it, and how short selling, margin and futures create leverage, together with the precise conditions under which that leverage forces a position closed.",
+body: `<h3>The limit order book</h3>
+<p>Most equity and futures exchanges run a <b>continuous double auction</b>. Traders submit orders to buy or sell; orders that cannot be matched immediately rest in the <b>limit order book</b>, sorted by price and, at each price, by time of arrival. The highest resting buy price is the <b>bid</b>, the lowest resting sell price is the <b>ask</b>, and their difference is the <b>spread</b>. The quantity available at each price is the <b>depth</b>, and the midpoint of bid and ask is the usual reference for "the price".</p>
+<p>The rule that decides who trades first is <b>price-time priority</b>: a better price always executes first, and among orders at the same price, the earliest does. This rule is the reason speed has commercial value. At a crowded price level, an order placed a few microseconds earlier stands ahead in the queue and is more likely to be filled.</p>
+<h3>Orders</h3>
+<p>Two basic order types trade one risk for another.</p>
+<ul><li>A <b>market order</b> executes immediately against the best resting orders on the other side. Execution is certain; the price is not.</li>
+<li>A <b>limit order</b> executes only at the stated price or better. The price is certain; execution is not. If the market moves away, the order may never fill, and an order that fills is disproportionately likely to be one the market has just moved against.</li>
+<li>A <b>stop order</b> becomes a market order once a trigger price trades. It is used to cap losses, but in a fast market it fills at whatever price is available after the trigger, which may be far below it.</li></ul>
+<div class="wk"><p class="wkh">Worked example: walking the book</p><p>The ask side of a book shows 500 shares at $50.00, 400 at $50.02 and 1,000 at $50.05. A market order to buy 1,500 shares takes all of the first two levels and 600 shares of the third. Its average price is</p>
+<p class="eq">(500 × 50.00 + 400 × 50.02 + 600 × 50.05) / 1,500 ≈ $50.025</p>
+<p>Relative to a midpoint of $49.99, the order paid about 7 basis points. Half the spread is the unavoidable cost of demanding immediacy; the remainder is <b>market impact</b>, the cost of consuming depth. Large orders are therefore split into many small ones over time, at the risk that the price moves in the meantime.</p></div>
+<h3>Who is on the other side</h3>
+<p>The spread is not a fee set by the exchange. It is the price charged by liquidity providers, and economic theory explains its size. In the model of Glosten and Milgrom (1985), a market maker trades with two kinds of counterparty: uninformed traders, who trade for reasons unrelated to value, and informed traders, who buy when the asset is underpriced and sell when it is overpriced. The market maker cannot tell them apart, loses on every trade with an informed counterparty, and must recover those losses from the uninformed through the spread. The more informed trading there is, the wider the spread must be. This is called <b>adverse selection</b>, and it explains why spreads widen before earnings announcements and in small, opaque stocks.</p>
+<p>Kyle (1985) studied the same problem from the informed trader's side and showed that prices move linearly with net order flow, at a rate now called <b>Kyle's lambda</b>. Market impact is the price of revealing information through trading, and it applies to anyone whose orders are large enough to be noticed.</p>
+<h3>Short selling</h3>
+<p>To sell short, a trader borrows shares from a lender, sells them, and later buys them back to return them. The profit is the fall in price, less costs. The trade differs from a long position in several respects.</p>
+<ul><li><b>Unbounded loss.</b> A long position can lose at most its cost; a short position loses without limit as the price rises.</li>
+<li><b>Carrying costs.</b> The short seller pays a borrow fee, negligible for liquid stocks but sometimes exceeding 50% a year for heavily shorted ones, and must pay the lender any dividends.</li>
+<li><b>Recall risk.</b> The lender can demand the shares back, forcing the position closed at an inconvenient time.</li></ul>
+<p>These features create the possibility of a <b>short squeeze</b>. When short interest is large relative to the shares available to trade, a rising price forces short sellers to buy, which raises the price further. In October 2008 a squeeze briefly made Volkswagen the most valuable company in the world; in January 2021 GameStop, with reported short interest above 100% of its float, rose more than tenfold in a few weeks.</p>
+<h3>Margin and leverage</h3>
+<p>Buying on margin means financing part of a position with a loan from the broker. Under the Federal Reserve's Regulation T, the initial margin for US stocks is 50%, permitting leverage of up to 2; FINRA sets the minimum maintenance margin at 25% of the position's value, and brokers often require more. If equity falls below maintenance, the broker issues a <b>margin call</b>, and if it is not met, liquidates the position.</p>
+<p>The trigger can be derived exactly. A long position of value 1 is bought with leverage L, so equity is 1/L and the loan is 1 − 1/L. After a price fall d, the equity fraction is</p>
+<p class="eq">(1/L − d) / (1 − d) = m   ⟹   d* = (1/L − m) / (1 − m)<span>(1)</span></p>
+<p>where m is the maintenance requirement. At L = 2 and m = 25%, the call comes after a fall of one third. At L = 3 it comes after about 11%. Leverage shrinks the cushion faster than it multiplies the return, and liquidations cluster at the worst prices, because many leveraged holders face the same trigger at the same time.</p>
+<h3>Futures and the cost of carry</h3>
+<p>A futures contract obliges the parties to trade an asset at a fixed price F on a future date T. No money changes hands at the start except <b>initial margin</b>, often 5 to 10% of the contract's value, so futures are leveraged instruments. Gains and losses are paid in cash daily through <b>mark-to-market</b>, so a losing position must find cash immediately rather than at expiry.</p>
+<p>The fair futures price follows from an argument of the kind used throughout derivatives pricing: no arbitrage. Consider borrowing S to buy the asset today, collecting its dividend yield q, and delivering it at T. That replicates a long futures position, so the two must cost the same:</p>
+<p class="eq">F = S e<sup>(r − q)T</sup><span>(2)</span></p>
+<p>with r the continuously compounded interest rate. If the quoted futures price were higher, a trader could buy the asset, sell the future and lock in a riskless profit; if lower, the reverse. The difference F − S is the <b>basis</b>, and it converges to zero at expiry.</p>
+<div class="wk"><p class="wkh">Worked example: index futures</p><p>An index stands at 5,000, the interest rate is 4.5% and the dividend yield is 1.5%. For a three-month contract, F = 5,000 × e<sup>0.03 × 0.25</sup> ≈ 5,037.6. A quoted price of 5,050 would be 12.4 points rich, and an index arbitrageur would sell the future and buy the stocks until the gap closed, net of transaction costs.</p></div>
+<h3>Clearing and settlement</h3>
+<p>Between trade and settlement, each side is exposed to the other's failure. Exchanges remove that exposure through a <b>central counterparty</b> (CCP), which becomes the buyer to every seller and the seller to every buyer, and protects itself by collecting margin from its members. US equities have settled one business day after the trade (T+1) since May 2024, down from two.</p>
+<p>The plumbing occasionally becomes the story. On January 28, 2021, the clearing house for US equities raised the collateral it required from brokers because of extreme volatility in a few stocks. Several retail brokers, unable to post it, restricted customers to selling those stocks. The episode had nothing to do with valuation and everything to do with settlement risk, which is why serious modelling of a strategy includes its financing and collateral, not just its prices.</p>`,
+code: [["Margin-call trigger and fair futures price", `import math
+
+def margin_call_drop(L, m):
+    """Price fall that triggers a margin call, equation (1)."""
+    return (1 / L - m) / (1 - m)
+
+margin_call_drop(2, 0.25)        # 0.333
+margin_call_drop(3, 0.25)        # 0.111
+
 S, r, q, T = 5000, 0.045, 0.015, 0.25
-F = S * math.exp((r - q) * T)     # ≈ 5037.6`]],
+F = S * math.exp((r - q) * T)    # ≈ 5037.6, equation (2)`]],
 quiz: [
- ["You short at $50 and the stock rises to $80. Your loss per share?", ["$30", "$50", "$80"], 0, "Buy back at 80, sold at 50."],
- ["A limit order guarantees…", ["Your price or better, but not a fill", "A fill, but not the price", "Both"], 0, "Price certainty, fill uncertainty."],
- ["Futures gains and losses are settled…", ["Daily (mark-to-market)", "Only at expiry", "Yearly"], 0, "That's why margin calls happen fast."]],
-ex: `<p>1. In the lab, at 3× leverage and 40% volatility, re-roll ten paths. How many end in a margin call, long vs short?</p>
-<p>2. With 2× leverage on a long, what percentage drop triggers a 25% maintenance margin call? (Set it up: equity / position = 0.25.)</p>
-<p>3. S&P index 5,000, interest rate 5%, dividend yield 1.5%. Fair 3-month futures price?</p>`},
+ ["A trader buys with leverage 2 and a 25% maintenance requirement. How large a price fall triggers a margin call?", ["About 33%", "50%", "25%"], 0, "From (1): d* = (1/2 − 0.25)/(1 − 0.25) = 1/3."],
+ ["A limit order guarantees…", ["Its price or better, but not execution", "Execution, but not the price", "Both price and execution"], 0, "Price certainty is bought at the cost of fill uncertainty."],
+ ["In the Glosten–Milgrom model, why does the bid-ask spread exist?", ["To recover the market maker's losses to informed traders from uninformed ones", "Because exchanges charge a fixed fee", "Because orders take time to travel"], 0, "Adverse selection: the market maker cannot tell informed from uninformed counterparties."],
+ ["A futures price is above S·e^((r − q)T). What trade earns a riskless profit?", ["Sell the future, borrow to buy the asset, deliver it at expiry", "Buy the future and short the asset", "No trade; futures can trade anywhere"], 0, "Cash-and-carry: the replicated position costs less than the future sells for."]],
+ex: `<p>1. Repeat the derivation of (1) for a short position, where the trader sells shares worth 1, holds the proceeds plus initial margin 1/L as collateral, and faces maintenance m on the position's current value. At L = 2 and m = 30%, what price rise triggers a call?</p>
+<p>2. Derive (2) by writing out the cash flows of the cash-and-carry trade. Then explain what changes if the asset is a commodity with a storage cost u per year.</p>
+<p>3. In the walking-the-book example, a second buyer sends an identical market order immediately afterwards, before the book refills. What average price does it pay? What does this imply about splitting a large order?</p>
+<p>4. In the lab, at 3× leverage and 40% volatility, re-roll ten paths. How many end in a margin call for the long and for the short? Explain the asymmetry.</p>`},
 
 { id: "m7", track: "Markets", title: "Returns and compounding", lead: "The return an investor earns over time is not the average of the yearly returns. This lesson derives the gap between the two, shows why it grows with volatility, and follows its consequences for long-run wealth, leverage and the way performance is reported.",
 body: `<h3>Two ways to measure a return</h3>
@@ -3552,29 +3721,66 @@ ex: `<p>1. Show that G ≤ A for two periods with returns R₁ and R₂, and fin
 <p>3. An index has μ = 7% and σ = 25%. Using equation (7), find the growth-optimal leverage and the expected growth rates of 1×, 2× and 3× daily-reset funds. Which of the three would you expect to lag the index over long periods, and why?</p>
 <p>4. In the lab, at an 8% average return, find the volatility at which the median investor's growth reaches zero. Confirm it by solving μ − σ²/2 = 0.</p>`},
 
-{ id: "m8", track: "Markets", title: "Risk metrics", lead: "Return means nothing without risk. Each metric answers a different question, and each can be gamed.",
-body: `<h3>The standard set</h3>
-<div class="scroll"><table><tr><th>Metric</th><th>Formula</th><th>Answers</th></tr>
-<tr><td>Sharpe</td><td>mean excess return / vol × √252</td><td>return per unit of total risk</td></tr>
-<tr><td>Sortino</td><td>mean / downside deviation</td><td>return per unit of bad risk</td></tr>
-<tr><td>Max drawdown</td><td>worst peak-to-trough fall</td><td>how much pain to expect</td></tr>
-<tr><td>Calmar</td><td>CAGR / max drawdown</td><td>growth per unit of pain</td></tr>
-<tr><td>VaR (95%)</td><td>5th-percentile daily loss</td><td>a bad, not terrible, day</td></tr>
-<tr><td>CVaR / expected shortfall</td><td>average loss beyond VaR</td><td>how bad the bad days get</td></tr></table></div>
+{ id: "m8", track: "Markets", title: "Risk metrics", lead: "A return is uninterpretable until it is set against the risk taken to earn it. This lesson defines the measures practitioners use, the Sharpe and Sortino ratios, drawdown, value at risk and expected shortfall, derives their statistical properties, and shows how each can be satisfied by a strategy that is quietly accumulating catastrophe.",
+body: `<h3>The Sharpe ratio</h3>
+<div class="def"><b>Definition.</b> For a strategy with period returns r<sub>t</sub> and risk-free rate r<sub>f</sub>, the Sharpe ratio is the mean excess return per unit of volatility,
+<p class="eq">SR = E[r − r<sub>f</sub>] / σ(r − r<sub>f</sub>)<span>(1)</span></p></div>
+<p>Sharpe (1966) introduced it as the "reward-to-variability ratio", and its appeal is a property of leverage. Borrowing or lending at r<sub>f</sub> scales a strategy's excess return and its volatility by the same factor, so the Sharpe ratio is invariant to leverage. It therefore ranks strategies by the quality of their return stream rather than by the size of the bet, and among portfolios that can be levered freely, the one with the highest Sharpe ratio dominates.</p>
+<p>Ratios are usually quoted annually. If period returns are i.i.d., the mean scales with the number of periods q per year and the standard deviation with √q, so SR<sub>annual</sub> = √q · SR<sub>period</sub>, giving the familiar factor √252 for daily data. Lo (2002) shows that this rule fails when returns are autocorrelated: positive autocorrelation, common in hedge funds holding illiquid assets, makes the √q rule overstate the annual ratio, sometimes by more than half.</p>
+<p>A Sharpe ratio is an estimate, and its precision follows from the CLT. For i.i.d. normal returns over T periods, Lo derives</p>
+<p class="eq">SE(SR̂) ≈ √((1 + SR²/2) / T)<span>(2)</span></p>
+<div class="wk"><p class="wkh">Worked example: four good years</p><p>A fund reports an annual Sharpe ratio of 1.0 over four years. Using (2) with annual periods, SE ≈ √(1.5/4) ≈ 0.61, so an approximate 95% interval for the true ratio runs from about −0.2 to 2.2. The track record is consistent with an exceptional manager and with one who has no skill at all. Estimating with monthly data does not rescue it: precision is set by the calendar span, not the sampling frequency.</p></div>
+<h3>Sortino and downside risk</h3>
+<p>Volatility treats a 5% gain and a 5% loss as equally risky. The Sortino ratio replaces the standard deviation with the <b>downside deviation</b> relative to a target τ, usually zero or r<sub>f</sub>:</p>
+<p class="eq">DD<sub>τ</sub> = √(E[min(r − τ, 0)²]),   Sortino = E[r − τ] / DD<sub>τ</sub><span>(3)</span></p>
+<p>For symmetric returns, Sortino and Sharpe convey the same information. They diverge exactly when skewness matters: a positively skewed strategy, such as trend following, looks better on Sortino; a negatively skewed one looks worse. The measure is still computed from the observed sample, however, and if the sample contains no large loss, downside deviation cannot see one coming.</p>
+<h3>Drawdown</h3>
+<p>Let W<sub>t</sub> be the value of a portfolio. The drawdown at time t is the fractional fall from the running peak, and the maximum drawdown is its worst value over a period:</p>
+<p class="eq">D<sub>t</sub> = 1 − W<sub>t</sub> / max<sub>s≤t</sub> W<sub>s</sub>,   MDD = max<sub>t</sub> D<sub>t</sub><span>(4)</span></p>
+<p>Drawdown measures what investors actually experience, and it is the statistic most likely to end a fund: redemptions, risk limits and careers are triggered by it. The <b>Calmar ratio</b>, compound annual return divided by maximum drawdown, packages it as a reward-to-risk measure.</p>
+<p>As a statistic, however, maximum drawdown is unusually noisy. It is a single extreme of a single path. Magdon-Ismail and co-authors (2004) derived its distribution for Brownian motion with drift and showed that the expected maximum drawdown grows with the length of the period and depends strongly on the ratio of drift to volatility. Two strategies with the same true Sharpe ratio can show maximum drawdowns differing by a factor of two or three over a decade purely by chance, which the lab makes vivid by re-rolling the same strategy.</p>
+<h3>Value at risk and expected shortfall</h3>
+<p>Let L be the loss over a horizon. Value at risk at confidence level c is the loss quantile, and expected shortfall is the mean loss beyond it:</p>
+<p class="eq">VaR<sub>c</sub> = inf{ℓ : P(L ≤ ℓ) ≥ c},   ES<sub>c</sub> = E[L | L ≥ VaR<sub>c</sub>]<span>(5)</span></p>
+<p>For normally distributed returns with mean μ and volatility σ, with z<sub>c</sub> the standard normal quantile and φ its density,</p>
+<p class="eq">VaR<sub>c</sub> = z<sub>c</sub>σ − μ,   ES<sub>c</sub> = σ φ(z<sub>c</sub>) / (1 − c) − μ<span>(6)</span></p>
+<p>At 99%, z = 2.33 and ES is 2.67σ; at 97.5%, ES is 2.34σ, almost exactly the 99% VaR. That coincidence is why the Basel Committee's 2016 market-risk framework could replace 99% VaR with 97.5% expected shortfall without changing capital much for normally distributed portfolios, while charging considerably more for fat-tailed ones.</p>
+<p>The deeper argument for expected shortfall is axiomatic. Artzner, Delbaen, Eber and Heath (1999) proposed properties that any sensible risk measure ρ should satisfy, including <b>subadditivity</b>: ρ(A + B) ≤ ρ(A) + ρ(B), so that merging two portfolios never creates risk. Measures satisfying all four axioms are called <b>coherent</b>. Expected shortfall is coherent. VaR is not.</p>
+<div class="wk"><p class="wkh">Worked example: VaR punishes diversification</p><p>Two independent bonds each lose 100 with probability 4% and nothing otherwise. The 95% VaR of each is 0, because the loss occurs less than 5% of the time. Holding both, the probability of at least one default is 1 − 0.96² = 7.84%, which exceeds 5%, so the 95% VaR of the combined position is 100. VaR reports that the diversified portfolio is infinitely riskier than the sum of its parts. Expected shortfall reports what common sense expects.</p></div>
 <h3>Traps</h3>
-<ul><li><b>Sharpe is gameable.</b> Selling far out-of-the-money options shows a beautiful Sharpe until the crash. Negative skew hides from volatility.</li>
-<li><b>VaR ignores the tail.</b> It says where the bad 5% starts, not how deep it goes. That's why regulators moved toward expected shortfall.</li>
-<li><b>Max drawdown is one sample.</b> The lab shows the same true Sharpe giving very different drawdowns on different paths.</li>
-<li>A rough benchmark: a Sharpe above 1 sustained after costs is very good; above 2 for years invites skepticism, or is high-frequency trading.</li></ul>`,
-code: [["the core metrics", `sharpe = r.mean() / r.std() * np.sqrt(252)
-eq  = (1 + r).cumprod(); mdd = (eq / eq.cummax() - 1).min()
-var95  = -r.quantile(0.05); cvar95 = -r[r <= -var95].mean()`]],
+<p>Each of these measures summarises a distribution with one number, and each can be satisfied by a strategy designed, deliberately or not, to hide risk where the number does not look.</p>
+<ul><li><b>Selling tails.</b> A strategy that sells deep out-of-the-money puts collects steady premiums and posts a high Sharpe ratio for years, until the crash it was insuring arrives. Goetzmann, Ingersoll, Spiegel and Welch (2007) show that any measure of this kind can be raised by such trades, without skill, and propose manipulation-proof alternatives.</li>
+<li><b>Smoothing.</b> Assets marked to model rather than market report artificially stable prices. Getmansky, Lo and Makarov (2004) show that this creates positive autocorrelation, lowers measured volatility and inflates Sharpe ratios, and that it is detectable in hedge fund returns.</li>
+<li><b>Selection.</b> The best of many backtests has an inflated Sharpe ratio. The deflated Sharpe ratio of Bailey and López de Prado (2014) corrects for the number of trials, for skewness and for kurtosis.</li>
+<li><b>Benchmarks.</b> A sustained Sharpe ratio above 1 after costs is very good for a diversified strategy. Claims above 2 for years at scale warrant scrutiny, unless the business is market making or high-frequency trading, where many small, nearly independent bets make high ratios genuinely attainable.</li></ul>
+<p>The calculator below applies equation (2) to ask whether a given ratio is statistically distinguishable from zero.</p>
+<h3>Choosing a measure</h3>
+<p>No single number suffices because each answers a different question. The Sharpe ratio asks how efficiently risk is converted into return; drawdown asks how much pain the path inflicts; expected shortfall asks how bad the bad outcomes are. A serious risk report shows all three, states the sample period and the number of strategies tried, and examines the worst historical days directly rather than through any summary.</p>`,
+code: [["The core risk metrics", `import numpy as np
+r = returns                                   # daily excess returns
+
+sr = r.mean() / r.std() * np.sqrt(252)        # equation (1), annualised
+T = len(r) / 252
+se = np.sqrt((1 + sr**2 / 2) / T)             # equation (2)
+
+dd = r[r < 0]
+sortino = r.mean() / np.sqrt((dd**2).sum() / len(r)) * np.sqrt(252)
+
+eq = (1 + r).cumprod()
+mdd = (1 - eq / eq.cummax()).max()            # equation (4)
+
+var99 = -r.quantile(0.01)                     # historical VaR
+es99 = -r[r <= -var99].mean()                 # historical expected shortfall`]],
 quiz: [
- ["A strategy that sells crash insurance often has…", ["A high Sharpe that hides big tail risk", "A low Sharpe and low risk", "Positive skew"], 0, "Steady premiums, rare disasters."],
- ["VaR 95% of 2% means…", ["On 5% of days you lose at least 2%", "You never lose more than 2%", "The average loss is 2%"], 0, "It's a threshold, not a worst case."],
- ["Which metric best describes how bad the worst days get?", ["CVaR (expected shortfall)", "Sharpe", "VaR"], 0, "CVaR averages the tail."]],
-ex: `<p>1. In the lab, keep 8% return and 15% vol and re-roll 10 times. Write down the max drawdown each time. What's the range?</p>
-<p>2. Turn fat tails on. Which metrics move most: Sharpe, VaR 99%, or CVaR?</p>`},
+ ["A fund reports a Sharpe ratio of 1.0 over four years. What is the approximate standard error of that estimate?", ["About 0.6", "About 0.1", "About 0.25"], 0, "SE ≈ √((1 + SR²/2)/T) = √(1.5/4) ≈ 0.61, so the interval spans zero."],
+ ["A strategy that sells deep out-of-the-money puts typically shows…", ["A high Sharpe ratio that conceals large tail risk", "A low Sharpe ratio and low risk", "Positive skewness"], 0, "Steady premiums keep volatility low until the rare crash."],
+ ["Why is value at risk not a coherent risk measure?", ["It can fail subadditivity, so merging portfolios can appear to add risk", "It ignores the mean return", "It cannot be computed for normal returns"], 0, "Two bonds that each default 4% of the time have 95% VaR of zero alone and 100 together."],
+ ["Returns are positively autocorrelated. What happens to a Sharpe ratio annualised with √12 from monthly data?", ["It overstates the true annual ratio", "It understates it", "It is unaffected"], 0, "Positive autocorrelation makes annual volatility exceed √12 times monthly volatility (Lo, 2002)."]],
+ex: `<p>1. Prove that the Sharpe ratio is unchanged when a strategy is levered by a factor k &gt; 0 using borrowing at the risk-free rate. Show that the Sortino ratio with target τ = r<sub>f</sub> is also invariant, but not with τ = 0.</p>
+<p>2. Derive the normal expected shortfall in (6) from the definition in (5). (Hint: compute E[Z | Z &gt; z] for a standard normal Z.)</p>
+<p>3. Extend the two-bond example to n independent bonds with default probability 4% each. For which n does the 95% VaR of the portfolio first exceed 100? Compare with its expected shortfall.</p>
+<p>4. In the lab, keep an 8% return and 15% volatility and re-roll ten times, recording the maximum drawdown each time. What is the range? What does it imply about judging a manager by one drawdown?</p>
+<p>5. In the lab, turn fat tails on. Which metric moves most: the Sharpe ratio, 99% VaR, or expected shortfall? Explain using the definitions.</p>`},
 
 { id: "m9", track: "Markets", title: "Portfolio theory", lead: "Markowitz turned investing into an optimization problem. The math is elegant, and in practice it's dangerous.",
 body: `<h3>Mean-variance optimization (Markowitz, 1952)</h3>
@@ -4182,7 +4388,7 @@ const KEY = {
   c1: ["A derivative is the instantaneous rate of change: the slope of the tangent line.", "It's the limit of the slope between two points as they squeeze together.", "Financial sensitivities like delta and duration are derivatives."],
   c2: ["The power, product and chain rules differentiate almost anything.", "Maximums and minimums happen where the derivative is zero.", "Stepping along the slope (gradient steps) is how computers optimize."],
   c3: ["An integral adds up infinitely many thin slices: the area under a curve.", "The Fundamental Theorem: integrating undoes differentiating.", "Expected values of continuous quantities are integrals."],
-  c4: ["e comes from compounding continuously: (1 + 1/n)ⁿ as n grows.", "Logs turn multiplying into adding, so log returns add up over time.", "For small moves, log return ≈ simple return."],
+  c4: ["Compounding n times a year converges to e^(rt) because n·ln(1 + r/n) → rt; the exponential is the function whose growth rate equals its size.", "Log returns add over time and simple returns add across assets, so time-series work uses logs and portfolio work uses simple returns.", "Long-run growth is governed by the expected log return, approximately μ − σ²/2, not by the average simple return."],
   c5: ["A Taylor series approximates a curve with a polynomial near a point.", "The first-order term is the slope; the second-order term is the curvature.", "Duration plus convexity, and delta plus gamma, are Taylor expansions."],
   c6: ["A differential equation says how something changes; solving it gives the path.", "dy/dt = ky gives exponential growth or decay.", "Mean reversion is a differential equation with random noise added."],
   c7: ["A partial derivative changes one input while holding the rest fixed.", "The gradient points uphill, and it's zero at an optimum.", "Portfolio optimization and machine-learning training both follow gradients."],
@@ -4195,7 +4401,7 @@ const KEY = {
   s2: ["Bayes' rule in odds form: posterior odds equal prior odds times the likelihood ratio.", "When the prior is low, even strong evidence leaves most positives false: with 1% real ideas, 90% power and 5% false positives, only about 15% of passing backtests are real.", "Information depends on the process that produced it, and independence assumptions are where models most often fail."],
   s3: ["Expected value is the probability-weighted average.", "E[X + Y] = E[X] + E[Y], always.", "Averaging n independent things shrinks the spread by √n."],
   s4: ["Binomial counts wins, Poisson counts rare events, exponential times the waits.", "The normal describes sums of many small effects.", "Real returns have fatter tails than the normal."],
-  s5: ["Averages settle toward the truth (law of large numbers).", "Averages are roughly normal whatever the source (Central Limit Theorem).", "Halving your uncertainty takes 4× the data."],
+  s5: ["The sample mean is unbiased with standard error σ/√n, so halving uncertainty takes four times the data.", "The CLT makes averages approximately normal whatever the source, but skewness fades only like γ/√n and the theorem fails under infinite variance.", "Dependence shrinks the effective sample: with autocorrelation ρ, n_eff ≈ n(1 − ρ)/(1 + ρ), and a Sharpe ratio S needs about (2/S)² years to reach t = 2."],
   s6: ["An estimate without an error band is half an answer.", "\"95% confidence\" describes the method's hit rate, not this one interval.", "If the interval includes 0, you haven't shown an effect."],
   la1: ["Vectors are lists of numbers you can treat as arrows.", "The dot product measures alignment; correlation is the cosine of the angle.", "Portfolio return = weights · returns."],
   la2: ["A matrix is a function that moves vectors.", "Determinant 0 means information is lost and there's no inverse.", "A covariance matrix's eigenvectors are the independent directions of risk."],
@@ -4203,15 +4409,15 @@ const KEY = {
   py1: ["Use a virtual environment for each project.", "Vectorize with numpy instead of writing loops.", "Watch for aliasing, float equality and off-by-one bugs."],
   py2: ["pct_change, shift, rolling, resample and cumprod do most of the work.", "Lag every signal with shift(1) before trading on it.", "Never fill missing data backward: it leaks the future."],
   py3: ["Free data (the French library) lets you test ideas over 100 years.", "Always compare with buy-and-hold, after costs, in both halves of the sample.", "Spotting look-ahead and survivorship on sight is the core skill."],
-  m1: ["Returns look normal in the middle but have fat tails.", "Crashes a normal model says should happen once in millennia happen about once a decade.", "Risk models built on the normal understate disasters."],
-  m2: ["Diversification works through low correlation, not just owning more things.", "With correlated assets, risk hits a floor that more diversifying can't remove.", "Correlations jump toward 1 in crashes, exactly when you need them low."],
+  m1: ["Under a normal model a 5σ daily fall happens once in about 14,000 years; under a fitted t₃ it happens every two or three years.", "Return tails follow a power law with exponent near 3, so the variance exists but population kurtosis is infinite and sample kurtosis never settles.", "Much of the fat-tailedness comes from changing volatility: a mixture of normals has kurtosis 3E[σ⁴]/E[σ²]² ≥ 3."],
+  m2: ["Portfolio variance is wᵀΣw; with N equal assets it equals σ²[ρ + (1 − ρ)/N], falling to a floor of σ√ρ that no diversification removes.", "Correlations are estimated with error of about (1 − ρ²)/√n, so large covariance matrices are mostly noise and should be shrunk toward a structured target.", "Correlation rises in crashes, measures only linear association, and says nothing about tail dependence, the flaw at the heart of the Gaussian copula."],
   m3: ["PCA finds the few directions that explain most of the movement.", "For stocks, the first one is usually \"the market\".", "It's how quants boil hundreds of assets down to a handful of risk factors."],
   m4: ["Regression measures how much one thing moves with others (β).", "Every coefficient needs a t-stat; R² says how much is explained.", "A regression relationship isn't proof of cause."],
   m5: ["Prices wander; returns are closer to stable.", "Regressing two trending series finds fake relationships (spurious regression).", "Check for stationarity before modelling."],
   m6: ["Volatility clusters: calm follows calm, storms follow storms.", "GARCH and EWMA estimate today's volatility from recent shocks.", "Volatility is far more predictable than direction."],
-  mk1: ["Market orders guarantee a fill; limit orders guarantee a price.", "Shorting has unlimited loss and ongoing borrow costs.", "Leverage and margin calls force selling at the worst time."],
+  mk1: ["Limit order books match by price-time priority; market orders buy certainty of execution, limit orders certainty of price, and large orders pay market impact by walking the book.", "The spread compensates liquidity providers for adverse selection: losses to informed traders recovered from uninformed ones (Glosten–Milgrom).", "Leverage L with maintenance m triggers a margin call after a fall d* = (1/L − m)/(1 − m), and no-arbitrage fixes the futures price at F = S·e^((r − q)T)."],
   m7: ["Compound growth is approximately the arithmetic mean minus half the variance, g ≈ μ − σ²/2, and the gap grows with the square of volatility.", "Terminal wealth is right-skewed: the mean exceeds the median by a factor e^(σ²T/2), so most investors finish below the average outcome.", "Leverage raises the return term linearly but the drag quadratically, so growth peaks at L* = μ/σ² and vanishes at twice that."],
-  m8: ["Sharpe ratio = excess return ÷ volatility: return per unit of risk.", "Maximum drawdown is the pain investors actually feel.", "VaR says how bad a normal bad day is; expected shortfall says how bad the tail is."],
+  m8: ["The Sharpe ratio is invariant to leverage, but its standard error is about √((1 + SR²/2)/T), so short track records prove little.", "Maximum drawdown is a single extreme of a single path and varies enormously by chance between strategies of equal skill.", "Expected shortfall is coherent and value at risk is not: VaR can report that diversifying increases risk."],
   m9: ["Mixing imperfectly correlated assets gives more return per unit of risk.", "The efficient frontier is the best risk/return trade-off available.", "Optimizers amplify errors in their inputs, so the estimates matter more than the math."],
   m10: ["CAPM: return explained by market exposure (beta).", "Factor models add value, size, momentum and others.", "Alpha is what's left after factors, and most funds' alpha shrinks once factors are counted."],
   m11: ["Kelly sizing maximizes long-run growth; for even odds it's p − q.", "Betting too big lowers growth and raises the risk of ruin, even with an edge.", "Practitioners bet half-Kelly or less because their edge is uncertain."],
@@ -4559,14 +4765,14 @@ function renderHome(toCourses) {
 const SRC = {
   g0: [["Fama, E. F. (1970). Efficient capital markets: A review of theory and empirical work. <i>Journal of Finance</i>, 25(2), 383–417.", "The definition every later debate starts from: weak, semi-strong and strong efficiency."], ["Grossman, S. J., &amp; Stiglitz, J. E. (1980). On the impossibility of informationally efficient markets. <i>American Economic Review</i>, 70(3), 393–408.", "Why prices can never be perfectly efficient: someone must be paid to gather information."]],
   g1: [["Grinold, R. C., &amp; Kahn, R. N. (2000). <i>Active Portfolio Management</i> (2nd ed.). McGraw-Hill.", "Chapters 1–6 set the professional vocabulary: alpha, active risk, information ratio."]],
-  mk1: [["Harris, L. (2003). <i>Trading and Exchanges: Market Microstructure for Practitioners</i>. Oxford University Press.", "Part I: orders, traders and market structure, written for practitioners."]],
-  c4: [["Campbell, J. Y., Lo, A. W., &amp; MacKinlay, A. C. (1997). <i>The Econometrics of Financial Markets</i>. Princeton University Press.", "Chapter 1.4: simple versus continuously compounded returns and why the latter add over time."]],
+  mk1: [["Glosten, L. R., &amp; Milgrom, P. R. (1985). Bid, ask and transaction prices in a specialist market with heterogeneously informed traders. <i>Journal of Financial Economics</i>, 14(1), 71–100.", "Adverse selection as the origin of the bid-ask spread."], ["Kyle, A. S. (1985). Continuous auctions and insider trading. <i>Econometrica</i>, 53(6), 1315–1335.", "How informed trading moves prices, and the market-impact parameter lambda."], ["Harris, L. (2003). <i>Trading and Exchanges: Market Microstructure for Practitioners</i>. Oxford University Press.", "Part I: orders, traders and market structure, written for practitioners."]],
+  c4: [["Blitzstein, J. K., &amp; Hwang, J. (2019). <i>Introduction to Probability</i> (2nd ed.). CRC Press.", "Appendix A: the exponential and logarithm, series expansions, and the limit defining e."], ["Campbell, J. Y., Lo, A. W., &amp; MacKinlay, A. C. (1997). <i>The Econometrics of Financial Markets</i>. Princeton University Press.", "Chapter 1.4: simple versus continuously compounded returns and why the latter add over time."]],
   m7: [["Booth, D. G., &amp; Fama, E. F. (1992). Diversification returns and asset contributions. <i>Financial Analysts Journal</i>, 48(3), 26–32.", "Why rebalanced, diversified portfolios compound faster than their average holding."], ["Dichev, I. D. (2007). What are stock investors' actual historical returns? Evidence from dollar-weighted returns. <i>American Economic Review</i>, 97(1), 386–401.", "Investors' money-weighted returns fall short of buy-and-hold returns."], ["Fernholz, R., &amp; Shay, B. (1982). Stochastic portfolio theory and stock market equilibrium. <i>Journal of Finance</i>, 37(2), 615–624.", "The formal statement of volatility drag: growth rate equals mean return minus half the variance."], ["Bessembinder, H. (2018). Do stocks outperform Treasury bills? <i>Journal of Financial Economics</i>, 129(3), 440–457.", "Skewed compounding in the data: most individual stocks underperform T-bills over their lifetimes."]],
-  m8: [["Sharpe, W. F. (1994). The Sharpe ratio. <i>Journal of Portfolio Management</i>, 21(1), 49–58.", "The ratio's author on what it measures and how it is misused."], ["Lo, A. W. (2002). The statistics of Sharpe ratios. <i>Financial Analysts Journal</i>, 58(4), 36–52.", "Standard errors for Sharpe ratios, and why annualizing by √12 can overstate them."]],
-  s5: [["Blitzstein, J. K., &amp; Hwang, J. (2019). <i>Introduction to Probability</i> (2nd ed.). CRC Press.", "Chapter 10: inequalities and limit theorems, with the law of large numbers and the CLT proved and illustrated."]],
+  m8: [["Sharpe, W. F. (1966). Mutual fund performance. <i>Journal of Business</i>, 39(1), 119–138.", "Introduces the reward-to-variability ratio now called the Sharpe ratio."], ["Artzner, P., Delbaen, F., Eber, J.-M., &amp; Heath, D. (1999). Coherent measures of risk. <i>Mathematical Finance</i>, 9(3), 203–228.", "The axioms of coherence, and why value at risk fails them."], ["Goetzmann, W., Ingersoll, J., Spiegel, M., &amp; Welch, I. (2007). Portfolio performance manipulation and manipulation-proof performance measures. <i>Review of Financial Studies</i>, 20(5), 1503–1546.", "How option-like trades inflate Sharpe ratios without skill."], ["Getmansky, M., Lo, A. W., &amp; Makarov, I. (2004). An econometric model of serial correlation and illiquidity in hedge fund returns. <i>Journal of Financial Economics</i>, 74(3), 529–609.", "Smoothed returns, autocorrelation and inflated Sharpe ratios."], ["Magdon-Ismail, M., Atiya, A. F., Pratap, A., &amp; Abu-Mostafa, Y. S. (2004). On the maximum drawdown of a Brownian motion. <i>Journal of Applied Probability</i>, 41(1), 147–161.", "The distribution of maximum drawdown."], ["Bailey, D. H., &amp; López de Prado, M. (2014). The deflated Sharpe ratio. <i>Journal of Portfolio Management</i>, 40(5), 94–107.", "Correcting Sharpe ratios for multiple testing and non-normality."], ["Sharpe, W. F. (1994). The Sharpe ratio. <i>Journal of Portfolio Management</i>, 21(1), 49–58.", "The ratio's author on what it measures and how it is misused."], ["Lo, A. W. (2002). The statistics of Sharpe ratios. <i>Financial Analysts Journal</i>, 58(4), 36–52.", "Standard errors for Sharpe ratios, and why annualizing by √12 can overstate them."]],
+  s5: [["Berry, A. C. (1941). The accuracy of the Gaussian approximation to the sum of independent variates. <i>Transactions of the American Mathematical Society</i>, 49(1), 122–136.", "The first bound on how fast the CLT converges, equation (5)."], ["Lo, A. W. (2002). The statistics of Sharpe ratios. <i>Financial Analysts Journal</i>, 58(4), 36–52.", "Applies the CLT to performance measurement, including the effect of autocorrelation."], ["Blitzstein, J. K., &amp; Hwang, J. (2019). <i>Introduction to Probability</i> (2nd ed.). CRC Press.", "Chapter 10: inequalities and limit theorems, with the law of large numbers and the CLT proved and illustrated."]],
   s2: [["Casscells, W., Schoenberger, A., &amp; Graboys, T. B. (1978). Interpretation by physicians of clinical laboratory results. <i>New England Journal of Medicine</i>, 299(18), 999–1001.", "The base-rate experiment at Harvard Medical School teaching hospitals."], ["Kahneman, D., &amp; Tversky, A. (1973). On the psychology of prediction. <i>Psychological Review</i>, 80(4), 237–251.", "Base-rate neglect as a general feature of intuitive judgement."], ["Ioannidis, J. P. A. (2005). Why most published research findings are false. <i>PLoS Medicine</i>, 2(8), e124.", "The base-rate argument applied to science; it transfers to backtests almost word for word."], ["Blitzstein, J. K., &amp; Hwang, J. (2019). <i>Introduction to Probability</i> (2nd ed.). CRC Press.", "Chapter 2: conditional probability, Bayes' rule and the classic traps."]],
-  m1: [["Mandelbrot, B. (1963). The variation of certain speculative prices. <i>Journal of Business</i>, 36(4), 394–419.", "The first serious challenge to normally distributed returns, using cotton prices."], ["Cont, R. (2001). Empirical properties of asset returns: Stylized facts and statistical issues. <i>Quantitative Finance</i>, 1(2), 223–236.", "The standard list of facts any return model must reproduce."], ["Gabaix, X., Gopikrishnan, P., Plerou, V., &amp; Stanley, H. E. (2003). A theory of power-law distributions in financial market fluctuations. <i>Nature</i>, 423, 267–270.", "The inverse cubic law of returns and a proposed mechanism."]],
-  m2: [["Markowitz, H. (1952). Portfolio selection. <i>Journal of Finance</i>, 7(1), 77–91.", "Fifteen pages that made diversification a mathematical object."], ["Longin, F., &amp; Solnik, B. (2001). Extreme correlation of international equity markets. <i>Journal of Finance</i>, 56(2), 649–676.", "Correlations rise in bear markets, exactly when diversification is needed."]],
+  m1: [["Gopikrishnan, P., Meyer, M., Amaral, L. A. N., &amp; Stanley, H. E. (1998). Inverse cubic law for the distribution of stock price variations. <i>European Physical Journal B</i>, 3, 139–140.", "The estimate α ≈ 3 for the tail exponent of stock returns."], ["Bollerslev, T. (1986). Generalized autoregressive conditional heteroskedasticity. <i>Journal of Econometrics</i>, 31(3), 307–327.", "GARCH: the standard model of volatility clustering, and a source of fat tails."], ["Mandelbrot, B. (1963). The variation of certain speculative prices. <i>Journal of Business</i>, 36(4), 394–419.", "The first serious challenge to normally distributed returns, using cotton prices."], ["Cont, R. (2001). Empirical properties of asset returns: Stylized facts and statistical issues. <i>Quantitative Finance</i>, 1(2), 223–236.", "The standard list of facts any return model must reproduce."], ["Gabaix, X., Gopikrishnan, P., Plerou, V., &amp; Stanley, H. E. (2003). A theory of power-law distributions in financial market fluctuations. <i>Nature</i>, 423, 267–270.", "The inverse cubic law of returns and a proposed mechanism."]],
+  m2: [["Ledoit, O., &amp; Wolf, M. (2004). Honey, I shrunk the sample covariance matrix. <i>Journal of Portfolio Management</i>, 30(4), 110–119.", "The shrinkage estimator now standard for covariance matrices."], ["Forbes, K. J., &amp; Rigobon, R. (2002). No contagion, only interdependence: Measuring stock market comovements. <i>Journal of Finance</i>, 57(5), 2223–2261.", "Why correlations measured in volatile periods are biased upward."], ["Li, D. X. (2000). On default correlation: A copula function approach. <i>Journal of Fixed Income</i>, 9(4), 43–54.", "The Gaussian copula for credit portfolios."], ["Granger, C. W. J., &amp; Newbold, P. (1974). Spurious regressions in econometrics. <i>Journal of Econometrics</i>, 2(2), 111–120.", "Why trending series produce correlations with no relationship behind them."], ["Markowitz, H. (1952). Portfolio selection. <i>Journal of Finance</i>, 7(1), 77–91.", "Fifteen pages that made diversification a mathematical object."], ["Longin, F., &amp; Solnik, B. (2001). Extreme correlation of international equity markets. <i>Journal of Finance</i>, 56(2), 649–676.", "Correlations rise in bear markets, exactly when diversification is needed."]],
   m9: [["Michaud, R. O. (1989). The Markowitz optimization enigma: Is 'optimized' optimal? <i>Financial Analysts Journal</i>, 45(1), 31–42.", "Why optimizers become error maximizers."], ["DeMiguel, V., Garlappi, L., &amp; Uppal, R. (2009). Optimal versus naive diversification: How inefficient is the 1/N portfolio strategy? <i>Review of Financial Studies</i>, 22(5), 1915–1953.", "Out of sample, equal weights beat most optimized portfolios."]],
   m4: [["Fama, E. F., &amp; MacBeth, J. D. (1973). Risk, return, and equilibrium: Empirical tests. <i>Journal of Political Economy</i>, 81(3), 607–636.", "The two-pass regression method still used to test factors."]],
   m10: [["Sharpe, W. F. (1964). Capital asset prices: A theory of market equilibrium under conditions of risk. <i>Journal of Finance</i>, 19(3), 425–442.", "The CAPM."], ["Fama, E. F., &amp; French, K. R. (1993). Common risk factors in the returns on stocks and bonds. <i>Journal of Financial Economics</i>, 33(1), 3–56.", "The three-factor model: market, size and value."], ["Carhart, M. M. (1997). On persistence in mutual fund performance. <i>Journal of Finance</i>, 52(1), 57–82.", "Adds momentum, and shows most fund 'skill' is factor exposure and costs."]],
